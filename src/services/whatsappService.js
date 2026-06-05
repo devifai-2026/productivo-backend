@@ -200,6 +200,52 @@ export const exchangeToken = async (shortLivedToken) => {
   }
 };
 
+/**
+ * Resolve a WhatsApp media ID to its temporary download URL + mime type.
+ * The URL is short-lived (~5 min) and requires the bearer token to fetch.
+ * @param {string} mediaId
+ */
+export const getMediaInfo = async (mediaId) => {
+  const waClient = buildClient();
+  const { data } = await waClient.get(`/${mediaId}`);
+  // data = { url, mime_type, sha256, file_size, id, messaging_product }
+  return { url: data.url, mimeType: data.mime_type, size: data.file_size };
+};
+
+/**
+ * Download the actual media bytes for a media ID.
+ * Returns a Node stream + mime type so the caller can pipe it to the browser.
+ * @param {string} mediaId
+ */
+export const downloadMedia = async (mediaId) => {
+  const { url, mimeType } = await getMediaInfo(mediaId);
+  // The CDN URL still requires the Authorization header.
+  const resp = await axios.get(url, {
+    headers: { Authorization: `Bearer ${env.waAccessToken}` },
+    responseType: 'stream',
+    timeout: 30000,
+  });
+  return { stream: resp.data, mimeType: resp.headers['content-type'] || mimeType || 'application/octet-stream' };
+};
+
+/**
+ * Download media bytes as a Buffer (for persisting to storage).
+ * @param {string} mediaId
+ * @returns {Promise<{ buffer: Buffer, mimeType: string }>}
+ */
+export const downloadMediaBuffer = async (mediaId) => {
+  const { url, mimeType } = await getMediaInfo(mediaId);
+  const resp = await axios.get(url, {
+    headers: { Authorization: `Bearer ${env.waAccessToken}` },
+    responseType: 'arraybuffer',
+    timeout: 30000,
+  });
+  return {
+    buffer: Buffer.from(resp.data),
+    mimeType: resp.headers['content-type'] || mimeType || 'application/octet-stream',
+  };
+};
+
 /** Current daily message count (for monitoring). */
 export const getDailyCount = () => ({ ..._daily, limit: env.waDailyLimit || 250 });
 

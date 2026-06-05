@@ -7,6 +7,7 @@ import ActivityLog from '../models/ActivityLog.js';
 import env from '../config/env.js';
 import * as wabridge from '../services/wabridgeService.js';
 import { ensureInvoicePdfUrl } from './invoiceController.js';
+import { recordOutbound } from './whatsappController.js';
 
 const INVOICE_DUE_DAYS = 30;
 
@@ -219,9 +220,9 @@ export const sendInvoiceViaWhatsapp = async (req, res) => {
     }
 
     // Hand Meta/WABridge a URL that ends in .pdf and serves with Content-Type: application/pdf.
-    // Our proxy route streams the Drive bytes with proper headers — avoids the Drive
-    // "virus scan" HTML redirect which was causing the .BIN-with-no-mime issue.
-    const pdfUrl = `${env.publicBaseUrl.replace(/\/$/, '')}/api/v1/public/invoices/${invoice._id}/invoice.pdf`;
+    // MUST be publicly reachable (WhatsApp fetches it), so use whatsappPublicUrl (ngrok/prod),
+    // NOT publicBaseUrl which may be localhost in dev. A localhost URL = silent non-delivery.
+    const pdfUrl = `${env.whatsappPublicUrl.replace(/\/$/, '')}/api/v1/public/invoices/${invoice._id}/invoice.pdf`;
 
     try {
       const result = await wabridge.sendTemplate({
@@ -237,6 +238,18 @@ export const sendInvoiceViaWhatsapp = async (req, res) => {
         subject: `Invoice ${invoice.invoiceNumber} → ${client.name}`,
         success: true,
         messageId: result.messageId,
+      });
+      // Show it in the WhatsApp conversation thread
+      await recordOutbound({
+        organizationId: req.user?.organizationId,
+        phone: client.phoneNumber,
+        type: 'document',
+        waMessageId: result.messageId,
+        text: `🧾 Invoice ${invoice.invoiceNumber} sent`,
+        content: {
+          text: `🧾 Invoice ${invoice.invoiceNumber} — ${purposeText} (due ${dueDateLabel})`,
+          document: { url: pdfUrl, filename: `Invoice-${invoice.invoiceNumber}.pdf`, mimeType: 'application/pdf' },
+        },
       });
       return res.status(200).json({ success: true, messageId: result.messageId });
     } catch (sendErr) {
@@ -348,13 +361,14 @@ export const sendMeetingInviteViaWhatsapp = async (req, res) => {
 
     const date = formatDate(meeting.scheduledAt);
     const time = formatTime(meeting.scheduledAt);
-    const location = meeting.meetLink || 'See calendar invite';
     const agenda = meeting.description || meeting.title;
 
+    const linkOrTitle = meeting.meetLink || meeting.title; // send URL in {{2}} per request
     const results = [];
     for (const r of recipients) {
       try {
-        const variables = [r.name || 'there', meeting.title, date, time, location, agenda];
+        // meeting_invite template: 5 vars → {{1}} name, {{2}} link/title, {{3}} date, {{4}} time, {{5}} agenda
+        const variables = [r.name || 'there', linkOrTitle, date, time, agenda];
         const out = await wabridge.sendTemplate({
           to: r.whatsapp,
           templateId: env.wabridgeTemplateMeetingInvite,
@@ -368,6 +382,15 @@ export const sendMeetingInviteViaWhatsapp = async (req, res) => {
           subject: `Meeting "${meeting.title}"`,
           success: true,
           messageId: out.messageId,
+        });
+        // Record the EXACT template body so the CRM bubble matches what the customer sees.
+        const body = `Hello ${r.name || 'there'},\n\nYou're invited to the meeting "${linkOrTitle}".\n\n📅 Date: ${date}\n⏰ Time: ${time}\n\nAgenda: ${agenda}\n\nSee you there!`;
+        await recordOutbound({
+          organizationId: req.user?.organizationId,
+          phone: r.whatsapp,
+          type: 'template',
+          waMessageId: out.messageId,
+          text: body,
         });
       } catch (err) {
         results.push({ to: r.whatsapp, ok: false, error: err.message });
@@ -391,6 +414,107 @@ export const sendMeetingInviteViaWhatsapp = async (req, res) => {
     });
   } catch (err) {
     console.error('sendMeetingInviteViaWhatsapp error:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+/**
+ * Shared sender for meeting-lifecycle templates (notes / reschedule / cancel).
+ * Sends `templateId` with `varsFor(attendee)` to every attendee with a whatsapp number,
+ * records each as an outbound chat message, and returns a results summary.
+ */
+async function sendMeetingLifecycle({ req, res, feature, templateId, templateEnvName, varsFor, chatText }) {
+  const guard = await requireFeature(req, 'meeting_invite');
+  if (!guard.ok) return res.status(guard.status).json({ success: false, error: guard.error });
+
+  if (!templateId) {
+    return res.status(400).json({
+      success: false,
+      error: `${feature} template not configured yet. Create it in WABridge and set ${templateEnvName}.`,
+    });
+  }
+
+  const meeting = await Meeting.findById(req.params.meetingId);
+  if (!meeting) return res.status(404).json({ success: false, error: 'Meeting not found' });
+
+  const recipients = (meeting.attendees || []).filter((a) => a.whatsapp);
+  if (!recipients.length) {
+    return res.status(400).json({ success: false, error: 'No attendees with a WhatsApp number.' });
+  }
+
+  const results = [];
+  for (const r of recipients) {
+    try {
+      const out = await wabridge.sendTemplate({ to: r.whatsapp, templateId, variables: varsFor(r, meeting) });
+      results.push({ to: r.whatsapp, messageId: out.messageId, ok: true });
+      logSend({ req, feature, to: r.whatsapp, subject: `Meeting "${meeting.title}"`, success: true, messageId: out.messageId });
+      await recordOutbound({
+        organizationId: req.user?.organizationId,
+        phone: r.whatsapp,
+        type: 'template',
+        waMessageId: out.messageId,
+        text: chatText(r, meeting),
+      });
+    } catch (err) {
+      results.push({ to: r.whatsapp, ok: false, error: err.message });
+      logSend({ req, feature, to: r.whatsapp, subject: `Meeting "${meeting.title}"`, success: false, errorMsg: err.message });
+    }
+  }
+
+  const okCount = results.filter((x) => x.ok).length;
+  return { meeting, results, okCount };
+}
+
+// POST /api/v1/whatsapp-addons/reschedule-meeting/:meetingId  Body: { scheduledAt }
+export const rescheduleMeetingViaWhatsapp = async (req, res) => {
+  try {
+    const { scheduledAt } = req.body;
+    if (!scheduledAt) return res.status(400).json({ success: false, error: 'scheduledAt is required.' });
+
+    // Update the meeting first
+    const updated = await Meeting.findByIdAndUpdate(req.params.meetingId, { scheduledAt: new Date(scheduledAt) }, { new: true });
+    if (!updated) return res.status(404).json({ success: false, error: 'Meeting not found' });
+
+    const date = formatDate(updated.scheduledAt);
+    const time = formatTime(updated.scheduledAt);
+
+    // meeting_reschedule template: {{1}} name, {{2}} title, {{3}} new date, {{4}} new time
+    const out = await sendMeetingLifecycle({
+      req, res, feature: 'meeting_reschedule',
+      templateId: env.wabridgeTemplateMeetingReschedule,
+      templateEnvName: 'WABRIDGE_TEMPLATE_MEETING_RESCHEDULE',
+      varsFor: (r, m) => [r.name || 'there', m.title, date, time],
+      chatText: (r, m) => `🔄 Meeting rescheduled: ${m.title} → ${date} ${time}`,
+    });
+    if (out?.results) return res.status(200).json({ success: out.okCount > 0, sent: out.okCount, total: out.results.length, results: out.results, meeting: updated });
+  } catch (err) {
+    console.error('rescheduleMeetingViaWhatsapp error:', err.message);
+    return res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// POST /api/v1/whatsapp-addons/cancel-meeting/:meetingId
+export const cancelMeetingViaWhatsapp = async (req, res) => {
+  try {
+    const meeting = await Meeting.findById(req.params.meetingId).lean();
+    if (!meeting) return res.status(404).json({ success: false, error: 'Meeting not found' });
+    const origDate = formatDate(meeting.scheduledAt);
+
+    // meeting_cancel template: {{1}} name, {{2}} title, {{3}} original date
+    const out = await sendMeetingLifecycle({
+      req, res, feature: 'meeting_cancel',
+      templateId: env.wabridgeTemplateMeetingCancel,
+      templateEnvName: 'WABRIDGE_TEMPLATE_MEETING_CANCEL',
+      varsFor: (r, m) => [r.name || 'there', m.title, origDate],
+      chatText: (r, m) => `❌ Meeting cancelled: ${m.title} (was ${origDate})`,
+    });
+    if (out?.results) {
+      // Mark cancelled after notifying
+      await Meeting.findByIdAndUpdate(req.params.meetingId, { status: 'cancelled' });
+      return res.status(200).json({ success: out.okCount > 0, sent: out.okCount, total: out.results.length, results: out.results });
+    }
+  } catch (err) {
+    console.error('cancelMeetingViaWhatsapp error:', err.message);
     return res.status(500).json({ success: false, error: err.message });
   }
 };

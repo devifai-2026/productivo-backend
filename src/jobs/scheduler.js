@@ -4,6 +4,7 @@ import Meeting from '../models/Meeting.js';
 import User from '../models/User.js';
 import AttendanceEntry from '../models/AttendanceEntry.js';
 import TaskTimeLog from '../models/TaskTimeLog.js';
+import DailyLog from '../models/DailyLog.js';
 import { sendEmail } from '../services/emailService.js';
 import { sendMessage } from '../services/whatsappService.js';
 import { isWhatsappEnabledForOrg } from '../services/whatsappFeatureService.js';
@@ -276,6 +277,55 @@ const checkoutForgottenSessions = () => {
 };
 
 /**
+ * 7 AM IST daily — carry each user's unfinished to-dos forward into today's daily log,
+ * flagged as carried-over (shown as priority on the logger). Idempotent: skips texts
+ * already in today's log so reruns don't duplicate.
+ */
+const carryOverDailyTodos = () => {
+  cron.schedule(
+    '0 7 * * *',
+    async () => {
+      try {
+        const now = new Date();
+        const z = (n) => String(n).padStart(2, '0');
+        const today = `${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())}`;
+
+        const userIds = await DailyLog.distinct('userId', { date: { $lt: today }, 'todos.done': false });
+        let carried = 0;
+
+        for (const userId of userIds) {
+          const prev = await DailyLog.findOne({ userId, date: { $lt: today }, 'todos.done': false })
+            .sort({ date: -1 })
+            .lean();
+          if (!prev) continue;
+          const pending = (prev.todos || []).filter((t) => !t.done);
+          if (!pending.length) continue;
+
+          const log = await DailyLog.findOneAndUpdate(
+            { userId, date: today },
+            { $setOnInsert: { userId, date: today, organizationId: prev.organizationId || null } },
+            { new: true, upsert: true }
+          );
+          const existing = new Set((log.todos || []).map((t) => t.text.toLowerCase()));
+          let added = 0;
+          for (const t of pending) {
+            if (existing.has(t.text.toLowerCase())) continue;
+            log.todos.push({ text: t.text, done: false, carriedOver: true, carriedFrom: prev.date });
+            existing.add(t.text.toLowerCase());
+            added++;
+          }
+          if (added) { await log.save(); carried += added; }
+        }
+        console.log(`[CRON] 7AM carry-over: moved ${carried} to-do(s) into ${today} for ${userIds.length} user(s).`);
+      } catch (err) {
+        console.error('[CRON] carry-over error:', err.message);
+      }
+    },
+    { timezone: 'Asia/Kolkata' }
+  );
+};
+
+/**
  * Initialize all cron jobs.
  */
 export const startScheduler = () => {
@@ -286,6 +336,7 @@ export const startScheduler = () => {
   checkTaskDueTomorrow();
   checkOverdueReminders();
   checkoutForgottenSessions();
+  carryOverDailyTodos();
 };
 
 export default startScheduler;

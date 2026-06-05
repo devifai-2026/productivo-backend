@@ -72,10 +72,12 @@ export const uploadFile = async (fileBuffer, originalName, mimeType, folder = 'u
     },
   });
 
-  const isImage = mimeType.startsWith('image/');
-  // Images are served via our own proxy to avoid Google Drive CORS/embedding issues.
-  // Use an absolute URL so the frontend (hosted on a different origin) resolves it correctly.
-  const url = isImage
+  // Browser-embeddable media (image/audio/video) must go through our proxy — Drive's
+  // raw uc?export=download URL has CORS issues and returns an HTML interstitial, so
+  // <img>/<audio>/<video> can't load it. The proxy streams the bytes with the correct
+  // Content-Type + cross-origin headers. Documents keep the direct Drive link.
+  const embeddable = /^(image|audio|video)\//.test(mimeType);
+  const url = embeddable
     ? `${env.publicBaseUrl}/api/v1/image-proxy?id=${file.data.id}`
     : `https://drive.google.com/uc?id=${file.data.id}&export=download`;
 

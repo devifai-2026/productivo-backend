@@ -34,7 +34,7 @@ const waMessageSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['text', 'document', 'image', 'template', 'audio', 'video', 'sticker', 'location', 'unknown'],
+      enum: ['text', 'document', 'image', 'template', 'audio', 'voice', 'video', 'sticker', 'location', 'unknown'],
       default: 'text',
     },
     content: {
@@ -51,9 +51,25 @@ const waMessageSchema = new mongoose.Schema(
         url: { type: String, default: '' },
         caption: { type: String, default: '' },
       },
+      // Generic media for video / audio / voice / sticker
+      media: {
+        id: { type: String, default: '' },
+        url: { type: String, default: '' },
+        mimeType: { type: String, default: '' },
+        caption: { type: String, default: '' },
+        voice: { type: Boolean, default: false },
+      },
       template: {
         name: { type: String, default: '' },
         language: { type: String, default: '' },
+      },
+      // Rendered as a meeting card in the chat UI
+      meeting: {
+        title: { type: String, default: '' },
+        date: { type: String, default: '' },
+        time: { type: String, default: '' },
+        link: { type: String, default: '' },
+        agenda: { type: String, default: '' },
       },
     },
     // sent → delivered → read (outbound); delivered (inbound)

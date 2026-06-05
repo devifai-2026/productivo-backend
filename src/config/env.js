@@ -48,6 +48,9 @@ const env = {
   waWebhookVerifyToken: process.env.WA_WEBHOOK_VERIFY_TOKEN || 'whatsapp_webhook_secret',
   waApiVersion: process.env.WA_API_VERSION || 'v19.0',
   waDailyLimit: parseInt(process.env.WA_DAILY_LIMIT, 10) || 250,
+  // Single shared WhatsApp number → all conversations belong to this org.
+  // Used as the fallback org when an inbound sender isn't a known Client.
+  whatsappOrgId: process.env.WHATSAPP_ORG_ID || '',
 
   // WABridge (outbound template sends — invoice / task / meeting addons)
   wabridgeAppKey: process.env.WABRIDGE_APP_KEY || '',
@@ -57,6 +60,8 @@ const env = {
   wabridgeTemplateInvoice: process.env.WABRIDGE_TEMPLATE_INVOICE || '831092433353192',
   wabridgeTemplateTaskReminder: process.env.WABRIDGE_TEMPLATE_TASK_REMINDER || '',
   wabridgeTemplateMeetingInvite: process.env.WABRIDGE_TEMPLATE_MEETING_INVITE || '',
+  wabridgeTemplateMeetingReschedule: process.env.WABRIDGE_TEMPLATE_MEETING_RESCHEDULE || '',
+  wabridgeTemplateMeetingCancel: process.env.WABRIDGE_TEMPLATE_MEETING_CANCEL || '',
 
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 
@@ -70,6 +75,11 @@ const env = {
   // Public origin for webhooks / WhatsApp media URLs that external services fetch.
   // Must be reachable from the public internet (not localhost) in production.
   publicBaseUrl: process.env.PUBLIC_BASE_URL || 'https://www.productivo.in',
+
+  // Publicly-reachable origin specifically for URLs that WhatsApp/WABridge must fetch
+  // (e.g. invoice PDF document headers). In dev this is the ngrok tunnel; in prod the
+  // real domain. Falls back to publicBaseUrl when unset.
+  whatsappPublicUrl: process.env.WHATSAPP_PUBLIC_URL || process.env.PUBLIC_BASE_URL || 'https://www.productivo.in',
 
   // Cashfree Payment Gateway
   cashfreeAppId: process.env.CASHFREE_APP_ID || '',

@@ -11,6 +11,10 @@ import {
   sendToPhone,
   exchangeAccessToken,
   getStats,
+  getTemplates,
+  sendTemplateToPhone,
+  getMessageLogs,
+  streamMedia,
 } from '../controllers/whatsappController.js';
 
 const router = Router();
@@ -18,6 +22,9 @@ const router = Router();
 // ── Webhook (no auth — called by Meta servers) ───────────────
 router.get('/webhook', verifyWebhook);
 router.post('/webhook', receiveWebhook);
+
+// ── Media proxy (no auth — <img>/<audio>/<video> can't send JWT) ──
+router.get('/media/:mediaId', streamMedia);
 
 // ── All other routes require authentication ───────────────────
 router.use(authenticate, requireOrgAdmin);
@@ -43,6 +50,14 @@ router.post(
   sendToPhone
 );
 
+// Templates (for the conversation composer picker)
+router.get('/templates', getTemplates);
+router.post(
+  '/conversations/:phone/send-template',
+  validate([body('templateId').notEmpty().withMessage('templateId is required')]),
+  sendTemplateToPhone
+);
+
 // Token management
 router.post(
   '/token/exchange',
@@ -52,5 +67,8 @@ router.post(
 
 // Rate-limit stats
 router.get('/stats', getStats);
+
+// Full message logs (incoming + outgoing + delivery status) for the Webhook Logs tab
+router.get('/message-logs', getMessageLogs);
 
 export default router;

@@ -12,6 +12,7 @@ import {
   addNotes,
   generateNotesPdf,
   sendNotes,
+  sendInvite,
 } from '../controllers/meetingController.js';
 
 const router = Router();
@@ -77,5 +78,6 @@ router.put(
 router.post('/:id/notes/generate-pdf', requireOrgAdmin, generateNotesPdf);
 
 router.post('/:id/notes/send', requireOrgAdmin, sendNotes);
+router.post('/:id/send-invite', requireOrgAdmin, sendInvite);
 
 export default router;

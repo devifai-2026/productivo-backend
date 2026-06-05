@@ -25,6 +25,9 @@ router.get('/', async (req, res) => {
 
     res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'public, max-age=86400');
+    // Allow the image to be embedded cross-origin (CRM on a different origin loads it via <img>).
+    // Helmet's default Cross-Origin-Resource-Policy: same-origin would otherwise block it.
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     fileRes.data.pipe(res);
   } catch (err) {
     console.error('Image proxy error:', err.message);

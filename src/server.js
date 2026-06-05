@@ -34,6 +34,7 @@ import whatsappAddonRoutes from './routes/whatsappAddons.js';
 import usageRoutes from './routes/usage.js';
 import invoicesPublicRoutes from './routes/invoicesPublic.js';
 import attendanceRoutes from './routes/attendance.js';
+import dailyLogRoutes from './routes/dailyLog.js';
 import { setSocketIo } from './controllers/whatsappController.js';
 
 const app = express();
@@ -132,6 +133,7 @@ app.use('/api/v1/whatsapp-addons', whatsappAddonRoutes);
 app.use('/api/v1/usage', usageRoutes);
 app.use('/api/v1/public/invoices', invoicesPublicRoutes); // public PDF proxy for WhatsApp document templates
 app.use('/api/v1/attendance', attendanceRoutes);
+app.use('/api/v1/daily-log', dailyLogRoutes);
 
 // 404 handler
 app.use((req, res) => {

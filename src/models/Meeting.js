@@ -102,6 +102,11 @@ const meetingSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Tracks which invite channels have been sent (so the buttons disable after sending).
+    invitesSent: {
+      whatsapp: { type: Boolean, default: false },
+      email: { type: Boolean, default: false },
+    },
   },
   {
     timestamps: true,

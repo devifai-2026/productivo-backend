@@ -115,8 +115,18 @@
       color: var(--text-secondary);
       text-decoration: none;
       transition: color 0.2s;
+      position: relative;
     }
     .nav-links a:hover { color: var(--text); }
+    /* Active section indicator (scrollspy) — excludes the CTA button */
+    .nav-links a.active:not(.nav-cta) { color: var(--text); }
+    .nav-links a.active:not(.nav-cta)::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -6px;
+      height: 2px; border-radius: 2px;
+      background: var(--primary-bright, #818CF8);
+    }
     .nav-cta {
       background: linear-gradient(135deg, #6366F1, #8B5CF6) !important;
       color: #fff !important;
@@ -1530,7 +1540,7 @@
     <div class="reveal">
       <div class="section-label">Platform Capabilities</div>
       <h2 class="section-h2">Built for how<br>modern teams <span class="accent">actually work.</span></h2>
-      <p class="section-sub">Six deeply integrated modules — each powerful alone, extraordinary together. This is what replacing six separate tools feels like.</p>
+      <p class="section-sub">Deeply integrated modules — CRM, tasks, invoicing, meetings, a built-in WhatsApp inbox and a daily logger — each powerful alone, extraordinary together. This is what replacing a stack of separate tools feels like.</p>
     </div>
 
     <div class="features-grid">
@@ -1786,6 +1796,48 @@
             <div class="inv-row">
               <span style="font-size:0.72rem;">TechHub Ltd · Enterprise</span>
               <span class="inv-status inv-paid">Converted</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 10. WhatsApp Business -->
+      <div class="feat-card reveal reveal-delay-1">
+        <div class="feat-icon-wrap" style="background:rgba(37,211,102,0.15);">💬</div>
+        <div class="feat-tag">Two-Way Messaging</div>
+        <div class="feat-title">WhatsApp Business</div>
+        <div class="feat-desc">A full WhatsApp inbox inside your CRM. Chat live with clients, send invoices &amp; meeting invites as approved templates, share images, voice notes &amp; documents — with delivery &amp; read receipts.</div>
+        <div class="feat-viz">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:4px 2px;">
+            <div style="align-self:flex-start;max-width:78%;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);padding:7px 11px;border-radius:12px 12px 12px 4px;font-size:0.72rem;color:#cbd5e1;">Hi! Is the invoice ready?</div>
+            <div style="align-self:flex-end;max-width:78%;background:linear-gradient(135deg,#25D366,#128C4F);padding:7px 11px;border-radius:12px 12px 4px 12px;font-size:0.72rem;color:#fff;">📄 Invoice #1024 sent ✓✓</div>
+            <div style="align-self:flex-end;max-width:78%;background:linear-gradient(135deg,#25D366,#128C4F);padding:7px 11px;border-radius:12px 12px 4px 12px;font-size:0.72rem;color:#fff;">🎤 Voice note · 0:08</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 11. Daily Logger -->
+      <div class="feat-card reveal reveal-delay-2">
+        <div class="feat-icon-wrap" style="background:rgba(59,130,246,0.15);">📔</div>
+        <div class="feat-tag">Personal Productivity</div>
+        <div class="feat-title">Daily Logger</div>
+        <div class="feat-desc">A private day-wise journal with quick to-dos &amp; notes, an activity streak calendar, and weekly summaries. Unfinished to-dos auto carry-over to the next day as priorities.</div>
+        <div class="feat-viz">
+          <div class="task-viz">
+            <div class="task-row">
+              <div class="task-check done">✓</div>
+              <div class="task-line"><div class="task-bar" style="width:100%;"></div></div>
+              <div class="task-pct" style="color:var(--emerald)">Done</div>
+            </div>
+            <div class="task-row">
+              <div class="task-check" style="border-color:#F59E0B;"></div>
+              <div class="task-line"><div class="task-bar" style="width:55%;background:linear-gradient(90deg,#F59E0B,#FBBF24);"></div></div>
+              <div class="task-pct" style="color:#F59E0B;">🔥 Carried</div>
+            </div>
+            <div class="task-row">
+              <div class="task-check"></div>
+              <div class="task-line"><div class="task-bar" style="width:30%;"></div></div>
+              <div class="task-pct">Today</div>
             </div>
           </div>
         </div>
@@ -2239,11 +2291,28 @@
         <div class="addon-label">&#10022; Premium</div>
         <div class="addon-icon-wrap">📅</div>
         <div class="addon-title">Meeting Invites via WhatsApp</div>
-        <p class="addon-desc">Share meeting details, agenda, and join links directly to attendees' WhatsApp. No email needed.</p>
+        <p class="addon-desc">Send meeting invites, reschedules and cancellations to attendees — over WhatsApp, email, or both. You choose the channel.</p>
         <ul class="addon-features">
-          <li><div class="addon-check">✓</div>Instant invite to all attendees</li>
-          <li><div class="addon-check">✓</div>Meeting agenda in message</li>
-          <li><div class="addon-check">✓</div>Join link included automatically</li>
+          <li><div class="addon-check">✓</div>Invite, reschedule &amp; cancel templates</li>
+          <li><div class="addon-check">✓</div>Recurring meetings (daily / Mon–Fri / weekly)</li>
+          <li><div class="addon-check">✓</div>Pick WhatsApp, email, or both per send</li>
+        </ul>
+        <a href="#enquiry" class="addon-cta">
+          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Unlock This Feature
+        </a>
+      </div>
+
+      <!-- Add-on 4: Live Two-Way Inbox -->
+      <div class="addon-card reveal reveal-delay-4">
+        <div class="addon-label">&#10022; Premium</div>
+        <div class="addon-icon-wrap">💬</div>
+        <div class="addon-title">Live Two-Way WhatsApp Inbox</div>
+        <p class="addon-desc">A real WhatsApp conversation view inside Productivo — receive and reply to clients in real time, right beside their CRM record.</p>
+        <ul class="addon-features">
+          <li><div class="addon-check">✓</div>Live incoming &amp; outgoing chat</li>
+          <li><div class="addon-check">✓</div>Images, voice notes &amp; documents</li>
+          <li><div class="addon-check">✓</div>Delivery &amp; read receipts + webhook logs</li>
         </ul>
         <a href="#enquiry" class="addon-cta">
           <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
@@ -2908,6 +2977,50 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
       btn.textContent = 'Book My Free Demo →';
     }
   });
+})();
+</script>
+
+<!-- ─── Navbar scrollspy: highlight the active section's nav link ─── -->
+<script>
+(function () {
+  const links = Array.from(document.querySelectorAll('.nav-links a[href^="#"]'));
+  if (!links.length) return;
+  // Map each section id → its nav link
+  const map = {};
+  links.forEach((a) => {
+    const id = a.getAttribute('href').slice(1);
+    const sec = document.getElementById(id);
+    if (sec) map[id] = { link: a, sec };
+  });
+  const ids = Object.keys(map);
+  if (!ids.length) return;
+
+  function setActive(id) {
+    links.forEach((a) => a.classList.remove('active'));
+    if (id && map[id]) map[id].link.classList.add('active');
+  }
+
+  // Pick the section whose top is closest to (just above) the navbar line.
+  function onScroll() {
+    const offset = 120; // approx navbar height + breathing room
+    let current = null;
+    for (const id of ids) {
+      const top = map[id].sec.getBoundingClientRect().top;
+      if (top - offset <= 0) current = id;
+    }
+    // Near the very bottom → force the last section active
+    if (window.innerHeight + window.scrollY >= document.body.offsetHeight - 4) {
+      current = ids[ids.length - 1];
+    }
+    setActive(current); // null at the hero → nothing highlighted
+  }
+
+  // Instant feedback on click
+  links.forEach((a) => a.addEventListener('click', () => setActive(a.getAttribute('href').slice(1))));
+
+  window.addEventListener('scroll', onScroll, { passive: true });
+  window.addEventListener('resize', onScroll, { passive: true });
+  onScroll();
 })();
 </script>
 </body>

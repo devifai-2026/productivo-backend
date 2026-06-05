@@ -10,6 +10,9 @@ import { generateMeetingNotesPdf } from '../services/pdfService.js';
 import { uploadFile } from '../services/storageService.js';
 import { sendEmail } from '../services/emailService.js';
 import { sendMessage } from '../services/whatsappService.js';
+import * as wabridge from '../services/wabridgeService.js';
+import { recordOutbound } from './whatsappController.js';
+import env from '../config/env.js';
 
 /**
  * Send meeting notifications (email + whatsapp) to all attendees.
@@ -67,7 +70,7 @@ async function notifyAttendees(attendees, title, dateStr, duration, meetLink, or
 
 export const create = async (req, res) => {
   try {
-    const { title, description, meetingType, projectId, clientId, attendees, scheduledAt, duration, recurrence, recurrenceDays, recurrenceEndDate } = req.body;
+    const { title, description, meetingType, projectId, clientId, attendees, scheduledAt, duration, recurrence, recurrenceDays, recurrenceEndDate, meetLink: providedMeetLink } = req.body;
 
     const startTime = new Date(scheduledAt);
     const endTime = new Date(startTime.getTime() + (duration || 60) * 60000);
@@ -139,17 +142,22 @@ export const create = async (req, res) => {
 
     console.log(`[Meeting] Creating "${title}" with ${finalAttendees.length} attendees`);
 
-    // Google Calendar + Meet link (don't let this block meeting creation)
+    // Google Calendar + Meet link (don't let this block meeting creation).
+    // If the user pasted their own link, use it and skip auto-creation entirely.
     let googleCalendarEventId = null;
-    let meetLink = null;
+    let meetLink = (providedMeetLink || '').trim() || null;
 
-    try {
-      const calendarResult = await createEvent(title, description || '', startTime, endTime, finalAttendees);
-      googleCalendarEventId = calendarResult.eventId;
-      meetLink = calendarResult.meetLink;
-      console.log(`[Meeting] Google Meet link: ${meetLink}`);
-    } catch (calErr) {
-      console.warn('[Meeting] Google Calendar failed:', calErr.message);
+    if (!meetLink) {
+      try {
+        const calendarResult = await createEvent(title, description || '', startTime, endTime, finalAttendees);
+        googleCalendarEventId = calendarResult.eventId;
+        meetLink = calendarResult.meetLink;
+        console.log(`[Meeting] Google Meet link: ${meetLink}`);
+      } catch (calErr) {
+        console.warn('[Meeting] Google Calendar failed:', calErr.message);
+      }
+    } else {
+      console.log(`[Meeting] Using user-provided link: ${meetLink}`);
     }
 
     // Save meeting
@@ -179,19 +187,13 @@ export const create = async (req, res) => {
       timeZone: 'Asia/Kolkata',
     });
 
-    // Fire notifications async — don't block response
-    notifyAttendees(finalAttendees, title, dateStr, duration || 60, meetLink, orgName, req.user.organizationId)
-      .then((results) => {
-        console.log(`[Meeting] All notifications done for "${title}"`);
-      })
-      .catch((err) => {
-        console.error(`[Meeting] Notification batch error:`, err.message);
-      });
+    // No auto-notify on create. Invitations are sent explicitly from the Meeting
+    // detail page's "Send Invite" (channel picker) — only the chosen channels send.
 
     return res.status(201).json({
       success: true,
       data: meeting,
-      message: `Meeting created. Sending notifications to ${finalAttendees.length} attendees.`,
+      message: 'Meeting created.',
     });
   } catch (error) {
     console.error('Create meeting error:', error);
@@ -407,5 +409,101 @@ export const sendNotes = async (req, res) => {
   } catch (error) {
     console.error('Send notes error:', error);
     return res.status(500).json({ success: false, error: 'Failed to send notes.' });
+  }
+};
+
+/**
+ * POST /api/v1/meetings/:id/send-invite
+ * Body: { channels: ('whatsapp'|'email')[] }
+ * Sends the invite ONLY through the requested channels — nothing auto-sends.
+ * WhatsApp uses the approved meeting template (via WABridge) + records in the chat;
+ * email uses the SMTP service. Returns a per-channel summary.
+ */
+export const sendInvite = async (req, res) => {
+  try {
+    const channels = Array.isArray(req.body.channels) ? req.body.channels : [];
+    if (!channels.length) {
+      return res.status(400).json({ success: false, error: 'Select at least one channel (whatsapp/email).' });
+    }
+    const wantWa = channels.includes('whatsapp');
+    const wantEmail = channels.includes('email');
+
+    const meeting = await Meeting.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
+    if (!meeting) return res.status(404).json({ success: false, error: 'Meeting not found.' });
+
+    const fmtDate = (d) => new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+    const fmtTime = (d) => new Date(d).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    const date = fmtDate(meeting.scheduledAt);
+    const time = fmtTime(meeting.scheduledAt);
+    const agenda = meeting.description || meeting.title;
+
+    const summary = { whatsapp: { sent: 0, failed: 0 }, email: { sent: 0, failed: 0 }, errors: [] };
+
+    // ── WhatsApp (template) ──
+    if (wantWa) {
+      if (!env.wabridgeTemplateMeetingInvite) {
+        summary.errors.push('WhatsApp meeting template not configured (WABRIDGE_TEMPLATE_MEETING_INVITE).');
+      } else {
+        // Per request: send the meeting URL in the title variable {{2}} (fallback to title if no link).
+        const linkOrTitle = meeting.meetLink || meeting.title;
+        const waRecipients = (meeting.attendees || []).filter((a) => a.whatsapp);
+        for (const a of waRecipients) {
+          try {
+            const out = await wabridge.sendTemplate({
+              to: a.whatsapp,
+              templateId: env.wabridgeTemplateMeetingInvite,
+              variables: [a.name || 'there', linkOrTitle, date, time, agenda],
+            });
+            summary.whatsapp.sent++;
+            // Record the EXACT template body the customer receives (so the CRM bubble matches WhatsApp).
+            const body = `Hello ${a.name || 'there'},\n\nYou're invited to the meeting "${linkOrTitle}".\n\n📅 Date: ${date}\n⏰ Time: ${time}\n\nAgenda: ${agenda}\n\nSee you there!`;
+            await recordOutbound({
+              organizationId: req.user.organizationId,
+              phone: a.whatsapp,
+              type: 'template',
+              waMessageId: out.messageId,
+              text: body,
+            });
+          } catch (err) {
+            summary.whatsapp.failed++;
+            summary.errors.push(`WhatsApp ${a.whatsapp}: ${err.message}`);
+          }
+        }
+      }
+    }
+
+    // ── Email ──
+    if (wantEmail) {
+      const emailRecipients = (meeting.attendees || []).filter((a) => a.email);
+      const html = `
+        <h2>You're invited: ${meeting.title}</h2>
+        <p><strong>📅 Date:</strong> ${date}<br/><strong>⏰ Time:</strong> ${time}</p>
+        ${meeting.meetLink ? `<p><strong>🔗 Join:</strong> <a href="${meeting.meetLink}">${meeting.meetLink}</a></p>` : ''}
+        <p><strong>Agenda:</strong> ${agenda}</p>
+      `;
+      for (const a of emailRecipients) {
+        try {
+          await sendEmail(a.email, `Meeting invite: ${meeting.title}`, html);
+          summary.email.sent++;
+        } catch (err) {
+          summary.email.failed++;
+          summary.errors.push(`Email ${a.email}: ${err.message}`);
+        }
+      }
+    }
+
+    // Mark channels as sent (only if at least one recipient succeeded on that channel).
+    if (wantWa && summary.whatsapp.sent > 0) meeting.invitesSent.whatsapp = true;
+    if (wantEmail && summary.email.sent > 0) meeting.invitesSent.email = true;
+    await meeting.save();
+
+    return res.status(200).json({
+      success: summary.whatsapp.sent + summary.email.sent > 0,
+      data: summary,
+      invitesSent: meeting.invitesSent,
+    });
+  } catch (error) {
+    console.error('sendInvite error:', error.message);
+    return res.status(500).json({ success: false, error: 'Failed to send invite.' });
   }
 };

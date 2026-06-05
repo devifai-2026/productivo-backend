@@ -77,4 +77,39 @@ export async function sendText({ to, message, mediaLink = '', mediaType = '' }) 
   return { messageId: data?.data?.messageid || '', raw: data };
 }
 
-export default { sendTemplate, sendText };
+export async function listTemplates({ limit = 100 } = {}) {
+  requireConfig();
+  const payload = {
+    'app-key': env.wabridgeAppKey,
+    'auth-key': env.wabridgeAuthKey,
+    device_id: env.wabridgeDeviceId,
+    limit,
+  };
+
+  const { data } = await axios.post(`${env.wabridgeBaseUrl}/gettemplate`, payload, {
+    headers: { 'Content-Type': 'application/json' },
+    timeout: 15000,
+  });
+
+  if (!data?.status) {
+    throw new Error(data?.message || 'WABridge template list failed');
+  }
+
+  // Normalise into a UI-friendly shape: id, name, body text, variable count.
+  return (data.data || []).map((t) => {
+    const body = (t.components || []).find((c) => c.type === 'BODY');
+    const text = body?.text || '';
+    const varCount = (text.match(/\{\{\d+\}\}/g) || []).length;
+    return {
+      id: t.id,
+      name: t.name,
+      language: t.language,
+      category: t.category,
+      status: t.status,
+      bodyText: text,
+      variableCount: varCount,
+    };
+  });
+}
+
+export default { sendTemplate, sendText, listTemplates };
