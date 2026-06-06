@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
 import validate from '../middleware/validate.js';
 import { authenticate } from '../middleware/auth.js';
-import { getGoogleAuthClient, refreshAccessToken } from '../config/googleAuth.js';
+import { getGoogleAuthClient, refreshAccessToken, persistTokens } from '../config/googleAuth.js';
 import env from '../config/env.js';
 import {
   setPhone,
@@ -220,9 +220,10 @@ router.get('/google/callback', async (req, res) => {
         );
     }
 
-    client.setCredentials(tokens);
-    writeFileSync(TOKEN_PATH, JSON.stringify(tokens, null, 2));
-    console.log('[Google Auth] New tokens saved to .google-tokens.json');
+    // Persist to Mongo (shared across all worker processes + survives redeploys),
+    // not a per-process file — that was causing the connected/disconnected flapping.
+    await persistTokens(tokens);
+    console.log('[Google Auth] New tokens saved to MongoDB');
 
     res.send('Google authorization successful. You can close this tab.');
   } catch (err) {

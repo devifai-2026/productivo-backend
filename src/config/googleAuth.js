@@ -1,18 +1,71 @@
 import { google } from 'googleapis';
-import { writeFileSync, readFileSync, existsSync } from 'fs';
-import { fileURLToPath } from 'url';
-import { dirname, resolve } from 'path';
 import env from './env.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-const TOKEN_PATH = resolve(__dirname, '../../.google-tokens.json');
+import GoogleToken from '../models/GoogleToken.js';
 
 let oauth2Client = null;
 
+// In-memory cache of the latest token, kept in sync with Mongo. Used so the
+// synchronous getGoogleAuthClient() can seed credentials without awaiting.
+let cachedToken = null;
+
 /**
- * Get or create a shared OAuth2 client.
- * Handles automatic access token refresh and persists new tokens.
+ * Load the shared Google token from Mongo (source of truth across all processes).
+ * Falls back to the env refresh_token if nothing is stored yet.
+ */
+export async function loadTokenFromDb() {
+  try {
+    const doc = await GoogleToken.findOne({ key: 'default' }).lean();
+    if (doc && doc.refresh_token) {
+      cachedToken = {
+        access_token: doc.access_token || undefined,
+        refresh_token: doc.refresh_token,
+        scope: doc.scope || undefined,
+        token_type: doc.token_type || undefined,
+        expiry_date: doc.expiry_date || undefined,
+      };
+      if (oauth2Client) oauth2Client.setCredentials(cachedToken);
+      return cachedToken;
+    }
+  } catch (e) {
+    console.error('[Google Auth] loadTokenFromDb failed:', e.message);
+  }
+  return null;
+}
+
+/**
+ * Persist the token to Mongo (shared + durable) and update the in-memory cache.
+ * Never lets a refresh-less update wipe the stored refresh_token.
+ */
+async function saveTokenToDb(tokens) {
+  try {
+    const existing = await GoogleToken.findOne({ key: 'default' }).lean();
+    const refresh_token = tokens.refresh_token || existing?.refresh_token || env.googleRefreshToken || '';
+    const merged = {
+      key: 'default',
+      access_token: tokens.access_token ?? existing?.access_token ?? '',
+      refresh_token,
+      scope: tokens.scope ?? existing?.scope ?? '',
+      token_type: tokens.token_type ?? existing?.token_type ?? '',
+      expiry_date: tokens.expiry_date ?? existing?.expiry_date ?? 0,
+    };
+    await GoogleToken.findOneAndUpdate({ key: 'default' }, { $set: merged }, { upsert: true });
+    cachedToken = {
+      access_token: merged.access_token || undefined,
+      refresh_token: merged.refresh_token,
+      scope: merged.scope || undefined,
+      token_type: merged.token_type || undefined,
+      expiry_date: merged.expiry_date || undefined,
+    };
+    if (oauth2Client) oauth2Client.setCredentials(cachedToken);
+  } catch (error) {
+    console.error('[Google Auth] Failed to save tokens to DB:', error.message);
+  }
+}
+
+/**
+ * Get or create the shared OAuth2 client. Synchronous — seeds from the in-memory
+ * cache (or env refresh_token) immediately. Call loadTokenFromDb() at startup to
+ * hydrate the cache from Mongo.
  */
 export const getGoogleAuthClient = () => {
   if (oauth2Client) return oauth2Client;
@@ -23,112 +76,52 @@ export const getGoogleAuthClient = () => {
     env.googleRedirectUri
   );
 
-  // Load saved tokens if they exist
-  const savedTokens = loadSavedTokens();
+  oauth2Client.setCredentials(cachedToken || { refresh_token: env.googleRefreshToken });
 
-  if (savedTokens) {
-    oauth2Client.setCredentials(savedTokens);
-  } else {
-    oauth2Client.setCredentials({
-      refresh_token: env.googleRefreshToken,
-    });
-  }
-
-  // Listen for new tokens (auto-refresh fires this)
+  // When googleapis auto-refreshes, persist the new tokens to Mongo.
   oauth2Client.on('tokens', (tokens) => {
-    console.log('[Google Auth] New access token received');
-    const current = loadSavedTokens() || { refresh_token: env.googleRefreshToken };
-    const updated = { ...current, ...tokens };
-
-    // If Google issues a new refresh token, save it
-    if (tokens.refresh_token) {
-      console.log('[Google Auth] New refresh token received — saving');
-    }
-
-    saveTokens(updated);
-    oauth2Client.setCredentials(updated);
+    saveTokenToDb(tokens).catch(() => {});
   });
 
   return oauth2Client;
 };
 
 /**
- * Proactively refresh the access token.
- * Called by cron to avoid token expiry during API calls.
+ * Persist tokens obtained from the OAuth callback (exchange of `code`).
+ * Exported so the callback route can store the fresh refresh_token in Mongo.
+ */
+export const persistTokens = async (tokens) => {
+  await saveTokenToDb(tokens);
+  getGoogleAuthClient().setCredentials(cachedToken);
+};
+
+/**
+ * Proactively refresh the access token. Always reloads the latest refresh_token
+ * from Mongo first, so every process uses the same live credential (no flapping).
  */
 export const refreshAccessToken = async () => {
   try {
+    await loadTokenFromDb();              // pull the newest refresh_token from the shared store
     const client = getGoogleAuthClient();
-    const { credentials } = await client.refreshAccessToken();
+    if (cachedToken) client.setCredentials(cachedToken);
 
-    const current = loadSavedTokens() || { refresh_token: env.googleRefreshToken };
-    const updated = { ...current, ...credentials };
-    saveTokens(updated);
-    client.setCredentials(updated);
+    const { credentials } = await client.refreshAccessToken();
+    await saveTokenToDb(credentials);
 
     console.log('[Google Auth] Access token refreshed successfully');
     return { success: true };
   } catch (error) {
     console.error('[Google Auth] Token refresh failed:', error.message);
-
-    if (error.message.includes('invalid_grant') || error.message.includes('Token has been expired or revoked')) {
-      console.error('==========================================================');
-      console.error('GOOGLE REFRESH TOKEN EXPIRED — Re-authorize the app:');
-      console.error(`Visit: https://accounts.google.com/o/oauth2/v2/auth?client_id=${env.googleClientId}&redirect_uri=${env.googleRedirectUri}&response_type=code&scope=https://www.googleapis.com/auth/calendar%20https://www.googleapis.com/auth/drive.file&access_type=offline&prompt=consent`);
-      console.error('==========================================================');
+    if (error.message.includes('invalid_grant') || error.message.includes('expired or revoked')) {
+      console.error('GOOGLE REFRESH TOKEN INVALID — re-authorize via /api/v1/auth/google');
     }
-
-    return { success: false, error: error.message };
+    return { success: false, error: error.message.includes('invalid_grant') ? 'invalid_grant' : error.message };
   }
 };
 
-/**
- * Check if current tokens are valid.
- */
+/** Check token health (refreshes if needed). */
 export const checkTokenHealth = async () => {
-  try {
-    const client = getGoogleAuthClient();
-    const tokenInfo = client.credentials;
-
-    if (!tokenInfo.access_token) {
-      console.log('[Google Auth] No access token — refreshing...');
-      return refreshAccessToken();
-    }
-
-    // Check if access token expires within 10 minutes
-    const expiryDate = tokenInfo.expiry_date || 0;
-    const tenMinutes = 10 * 60 * 1000;
-
-    if (Date.now() > expiryDate - tenMinutes) {
-      console.log('[Google Auth] Access token expiring soon — refreshing...');
-      return refreshAccessToken();
-    }
-
-    console.log('[Google Auth] Tokens healthy');
-    return { success: true };
-  } catch (error) {
-    console.error('[Google Auth] Health check failed:', error.message);
-    return { success: false, error: error.message };
-  }
+  return refreshAccessToken();
 };
 
-function loadSavedTokens() {
-  try {
-    if (existsSync(TOKEN_PATH)) {
-      return JSON.parse(readFileSync(TOKEN_PATH, 'utf8'));
-    }
-  } catch {
-    // ignore
-  }
-  return null;
-}
-
-function saveTokens(tokens) {
-  try {
-    writeFileSync(TOKEN_PATH, JSON.stringify(tokens, null, 2));
-  } catch (error) {
-    console.error('[Google Auth] Failed to save tokens:', error.message);
-  }
-}
-
-export default { getGoogleAuthClient, refreshAccessToken, checkTokenHealth };
+export default { getGoogleAuthClient, refreshAccessToken, checkTokenHealth, loadTokenFromDb, persistTokens };

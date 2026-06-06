@@ -156,6 +156,9 @@ app.use((err, req, res, _next) => {
 const start = async () => {
   try {
     await connectDB();
+    // Hydrate the shared Google OAuth token from Mongo before anything uses it.
+    const { loadTokenFromDb } = await import('./config/googleAuth.js');
+    await loadTokenFromDb();
     startScheduler();
 
     httpServer.listen(env.port, () => {
