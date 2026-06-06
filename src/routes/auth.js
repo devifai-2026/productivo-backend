@@ -6,7 +6,7 @@ import { fileURLToPath } from 'url';
 import { dirname, resolve } from 'path';
 import validate from '../middleware/validate.js';
 import { authenticate } from '../middleware/auth.js';
-import { getGoogleAuthClient } from '../config/googleAuth.js';
+import { getGoogleAuthClient, refreshAccessToken } from '../config/googleAuth.js';
 import env from '../config/env.js';
 import {
   setPhone,
@@ -180,6 +180,12 @@ router.post('/profile/phone/request-change', authenticate, requestPhoneChange);
 router.get('/phone-change-requests', authenticate, listPendingRequests);
 router.post('/phone-change-requests/:id/approve', authenticate, approvePhoneChange);
 router.post('/phone-change-requests/:id/reject', authenticate, rejectPhoneChange);
+
+// Google auth health — returns whether the refresh token still works (for the FE badge).
+router.get('/google/status', authenticate, async (_req, res) => {
+  const result = await refreshAccessToken();
+  return res.json({ success: true, connected: result.success === true, error: result.error || null });
+});
 
 // Kick off Google OAuth flow — visit this URL in a browser to (re)authorize
 router.get('/google', (_req, res) => {

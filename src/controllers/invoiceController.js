@@ -113,7 +113,8 @@ export const create = async (req, res) => {
     }
 
     const org = await Organization.findById(organizationId);
-    const tax = taxPercentage !== undefined ? taxPercentage : (org?.taxPercentage ?? 18);
+    // Use the explicitly-sent tax, else the org's configured rate, else 0 (never assume GST).
+    const tax = taxPercentage !== undefined ? taxPercentage : (org?.taxPercentage ?? 0);
 
     const subtotal = items.reduce((sum, item) => {
       item.amount = item.quantity * item.rate;
