@@ -132,12 +132,17 @@ export const getUsageOverview = async (req, res) => {
       });
     }
 
-    // Recent activity — last 50 entries
-    const recent = await ActivityLog.find(actFilter)
-      .sort({ createdAt: -1 })
-      .limit(50)
-      .select('type method path statusCode userEmail userRole to subject success errorMsg durationMs createdAt')
-      .lean();
+    // Recent activity — fetch the latest entries PER TYPE and merge, so the
+    // WhatsApp / Email filters always have rows even though API logs vastly
+    // outnumber them (otherwise the latest-50-overall would be ~all API).
+    const sel = 'type method path statusCode userEmail userRole to subject success errorMsg durationMs createdAt';
+    const [recentApi, recentEmail, recentWa] = await Promise.all([
+      ActivityLog.find({ ...actFilter, type: 'api' }).sort({ createdAt: -1 }).limit(40).select(sel).lean(),
+      ActivityLog.find({ ...actFilter, type: 'email' }).sort({ createdAt: -1 }).limit(20).select(sel).lean(),
+      ActivityLog.find({ ...actFilter, type: 'whatsapp' }).sort({ createdAt: -1 }).limit(20).select(sel).lean(),
+    ]);
+    const recent = [...recentApi, ...recentEmail, ...recentWa]
+      .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
     return res.status(200).json({
       success: true,

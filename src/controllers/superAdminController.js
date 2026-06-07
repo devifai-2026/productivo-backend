@@ -14,6 +14,7 @@ import Category from '../models/Category.js';
 import WhatsappFeature from '../models/WhatsappFeature.js';
 import { getDailyCount } from '../services/whatsappService.js';
 import { getLocationUsage } from '../routes/location.js';
+import { emitAdmin } from '../lib/socket.js';
 
 /**
  * GET /api/v1/superadmin/users?search=&page=1&limit=20
@@ -34,12 +35,30 @@ export const getUsers = async (req, res) => {
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const total = await User.countDocuments(filter);
-    const users = await User.find(filter)
+    const usersDocs = await User.find(filter)
       .select('-passwordHash -mpinHash')
       .populate('organizationId', 'name logo')
       .sort({ createdAt: -1 })
       .skip(skip)
-      .limit(parseInt(limit));
+      .limit(parseInt(limit))
+      .lean();
+
+    // "Master org" lives authoritatively on Organization.superadminId. A user's
+    // own organizationId can dangle (point to a deleted org) after migrations,
+    // showing "No org". Resolve the real owned org and use it as the fallback.
+    const ids = usersDocs.map((u) => u._id);
+    const ownedOrgs = await Organization.find({ superadminId: { $in: ids }, parentOrgId: null })
+      .select('name logo superadminId')
+      .lean();
+    const ownedByUser = new Map(ownedOrgs.map((o) => [String(o.superadminId), o]));
+    const users = usersDocs.map((u) => {
+      // If the populated org is missing/dangling, swap in the owned org.
+      if (!u.organizationId || !u.organizationId.name) {
+        const owned = ownedByUser.get(String(u._id));
+        if (owned) u.organizationId = { _id: owned._id, name: owned.name, logo: owned.logo };
+      }
+      return u;
+    });
 
     return res.status(200).json({
       success: true,
@@ -469,3 +488,53 @@ export const getPayments = async (req, res) => {
     return res.status(500).json({ success: false, error: 'Failed to fetch payment records.' });
   }
 };
+
+/**
+ * DELETE /api/v1/superadmin/payments
+ * Bulk-delete Purchase records by status. Product owner only.
+ *   ?status=pending,failed   → delete those statuses (default: pending,failed)
+ *   ?id=<purchaseId>         → delete a single purchase
+ * Refuses to delete 'paid' records unless explicitly listed (guards against
+ * wiping real revenue by accident).
+ */
+export const deletePayments = async (req, res) => {
+  try {
+    const { id } = req.query;
+
+    if (id) {
+      const doc = await Purchase.findByIdAndDelete(id).lean();
+      if (!doc) return res.status(404).json({ success: false, error: 'Purchase not found.' });
+      const summary = await purchaseSummary();
+      emitAdmin('admin:payments', summary);
+      return res.status(200).json({ success: true, data: { deletedCount: 1, summary } });
+    }
+
+    const requested = String(req.query.status || 'pending,failed')
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter((s) => ['pending', 'failed', 'paid'].includes(s));
+    if (!requested.length) {
+      return res.status(400).json({ success: false, error: 'No valid status to delete. Use pending,failed,paid.' });
+    }
+
+    const result = await Purchase.deleteMany({ status: { $in: requested } });
+    const summary = await purchaseSummary();
+    emitAdmin('admin:payments', summary);
+    return res.status(200).json({ success: true, data: { deletedCount: result.deletedCount, statuses: requested, summary } });
+  } catch (error) {
+    console.error('SuperAdmin deletePayments error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to delete payment records.' });
+  }
+};
+
+// Shared payment-summary aggregate (used by delete + socket pushes).
+async function purchaseSummary() {
+  const [totalRevenue, paid, pending, failed, total] = await Promise.all([
+    Purchase.aggregate([{ $match: { status: 'paid' } }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
+    Purchase.countDocuments({ status: 'paid' }),
+    Purchase.countDocuments({ status: 'pending' }),
+    Purchase.countDocuments({ status: 'failed' }),
+    Purchase.countDocuments({}),
+  ]);
+  return { totalRevenue: totalRevenue[0]?.total || 0, paid, pending, failed, total };
+}

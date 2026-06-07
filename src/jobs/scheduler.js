@@ -5,10 +5,22 @@ import User from '../models/User.js';
 import AttendanceEntry from '../models/AttendanceEntry.js';
 import TaskTimeLog from '../models/TaskTimeLog.js';
 import DailyLog from '../models/DailyLog.js';
+import { acquireCronLock } from '../models/CronLock.js';
 import { sendEmail } from '../services/emailService.js';
 import { sendMessage } from '../services/whatsappService.js';
 import { isWhatsappEnabledForOrg } from '../services/whatsappFeatureService.js';
 import { refreshAccessToken, checkTokenHealth } from '../config/googleAuth.js';
+
+// IST time parts for building per-window lock keys (so a job fires once per
+// day/hour/minute even if two server processes run the scheduler).
+function istParts() {
+  const f = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
+  });
+  const p = Object.fromEntries(f.formatToParts(new Date()).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: p.hour, minute: p.minute };
+}
 
 /**
  * Refresh Google access token every 45 minutes.
@@ -37,6 +49,10 @@ const scheduleTokenRefresh = () => {
 const checkFiveMinuteMeetingReminders = () => {
   cron.schedule('* * * * *', async () => {
     try {
+      const { date, hour, minute } = istParts();
+      if (!(await acquireCronLock(`meeting-5m:${date}:${hour}:${minute}`, 10 * 60 * 1000))) {
+        return; // another instance handled this minute
+      }
       const now = new Date();
       const fiveMin = new Date(now.getTime() + 5 * 60 * 1000);
       const sixMin = new Date(now.getTime() + 6 * 60 * 1000);
@@ -88,6 +104,11 @@ const checkMeetingReminders = () => {
   cron.schedule('0 * * * *', async () => {
     console.log('[CRON] Checking 1-hour meeting reminders...');
     try {
+      const { date, hour } = istParts();
+      if (!(await acquireCronLock(`meeting-1h:${date}:${hour}`, 2 * 60 * 60 * 1000))) {
+        console.log('[CRON] 1-hour meeting reminders already sent this hour by another instance — skipping.');
+        return;
+      }
       const now = new Date();
       const oneHourLater = new Date(now.getTime() + 60 * 60 * 1000);
       const twoHoursLater = new Date(now.getTime() + 120 * 60 * 1000);
@@ -135,6 +156,10 @@ const checkTaskDueTomorrow = () => {
   cron.schedule('30 18 * * *', async () => {
     console.log('[CRON] Checking tasks due tomorrow...');
     try {
+      if (!(await acquireCronLock(`due-tomorrow:${istParts().date}`))) {
+        console.log('[CRON] Due-tomorrow reminders already sent today by another instance — skipping.');
+        return;
+      }
       const nowIST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
       const tomorrowStart = new Date(nowIST.getFullYear(), nowIST.getMonth(), nowIST.getDate() + 1);
       const tomorrowEnd = new Date(tomorrowStart.getTime() + 24 * 60 * 60 * 1000 - 1);
@@ -180,6 +205,11 @@ const checkOverdueReminders = () => {
   cron.schedule('30 3 * * *', async () => {
     console.log('[CRON] Checking overdue reminders...');
     try {
+      // One run per IST day across all instances (prevents duplicate emails).
+      if (!(await acquireCronLock(`overdue-reminders:${istParts().date}`))) {
+        console.log('[CRON] Overdue reminders already sent today by another instance — skipping.');
+        return;
+      }
       const nowIST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
       const todayStart = new Date(nowIST.getFullYear(), nowIST.getMonth(), nowIST.getDate());
 
@@ -225,6 +255,10 @@ const checkoutForgottenSessions = () => {
     '0 0 * * *',
     async () => {
       try {
+        if (!(await acquireCronLock(`midnight-checkout:${istParts().date}`))) {
+          console.log('[CRON] Midnight checkout already done by another instance — skipping.');
+          return;
+        }
         console.log('[CRON] Midnight IST — closing forgotten attendance + timers…');
 
         // End at the exact moment the cron fires — "the day" ends here.
@@ -286,6 +320,10 @@ const carryOverDailyTodos = () => {
     '0 7 * * *',
     async () => {
       try {
+        if (!(await acquireCronLock(`carry-over:${istParts().date}`))) {
+          console.log('[CRON] Carry-over already done by another instance — skipping.');
+          return;
+        }
         const now = new Date();
         const z = (n) => String(n).padStart(2, '0');
         const today = `${now.getFullYear()}-${z(now.getMonth() + 1)}-${z(now.getDate())}`;

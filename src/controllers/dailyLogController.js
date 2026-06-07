@@ -61,8 +61,19 @@ export const getByDate = async (req, res) => {
         .lean(),
 
       // The user's attendance row for that date (string date key)
-      AttendanceEntry.findOne({ userId, date }).select('durationMs loginAt sessions').lean(),
+      AttendanceEntry.findOne({ userId, date }).select('totalDurationMs loginAt sessions').lean(),
     ]);
+
+    // Total time logged = completed sessions (totalDurationMs) + any session
+    // currently in progress (loginAt set, not yet clocked out → not in the sum).
+    let attendanceMs = 0;
+    let firstLoginAt = null;
+    if (attendance) {
+      attendanceMs = attendance.totalDurationMs || 0;
+      if (attendance.loginAt) attendanceMs += Math.max(0, Date.now() - new Date(attendance.loginAt).getTime());
+      firstLoginAt =
+        attendance.loginAt || attendance.sessions?.[0]?.startAt || null;
+    }
 
     return res.json({
       success: true,
@@ -72,7 +83,7 @@ export const getByDate = async (req, res) => {
           tasksDue,
           meetings,
           attendance: attendance
-            ? { durationMs: attendance.durationMs || 0, loginAt: attendance.loginAt || null }
+            ? { durationMs: attendanceMs, loginAt: firstLoginAt }
             : null,
         },
       },
@@ -262,7 +273,10 @@ export const listRange = async (req, res) => {
       if (from) filter.date.$gte = from;
       if (to) filter.date.$lte = to;
     }
-    const logs = await DailyLog.find(filter).select('date journal todos notes mood highlights updatedAt').sort({ date: -1 }).limit(120).lean();
+    // One small doc per day, so even multi-year ranges (summary "last year" /
+    // "lifetime") are cheap. Allow an optional ?limit override, capped for safety.
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 2000, 1), 5000);
+    const logs = await DailyLog.find(filter).select('date journal todos notes mood highlights updatedAt').sort({ date: -1 }).limit(limit).lean();
     return res.json({ success: true, data: logs });
   } catch (error) {
     console.error('listRange error:', error.message);

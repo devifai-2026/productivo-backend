@@ -36,6 +36,7 @@ import invoicesPublicRoutes from './routes/invoicesPublic.js';
 import attendanceRoutes from './routes/attendance.js';
 import dailyLogRoutes from './routes/dailyLog.js';
 import { setSocketIo } from './controllers/whatsappController.js';
+import { setIo as setSharedIo, ADMIN_ROOM } from './lib/socket.js';
 
 const app = express();
 const httpServer = createServer(app);
@@ -54,12 +55,19 @@ io.on('connection', (socket) => {
     socket.join(orgId);
     console.log(`[Socket.io] Client connected to org room: ${orgId}`);
   }
+  // Product-owner admin dashboards (super-admin / data-usage) opt into the
+  // platform-wide room for live stats by passing ?admin=1 on connect.
+  if (socket.handshake.query?.admin === '1') {
+    socket.join(ADMIN_ROOM);
+    console.log('[Socket.io] Client joined admin room');
+  }
   socket.on('disconnect', () => {
     console.log(`[Socket.io] Client disconnected: ${socket.id}`);
   });
 });
 
 setSocketIo(io);
+setSharedIo(io);
 
 // Static landing page — disable HTML caching so updates roll out instantly
 import { fileURLToPath } from 'url';
