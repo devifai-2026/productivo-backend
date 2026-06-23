@@ -143,8 +143,13 @@ app.use('/api/v1/public/invoices', invoicesPublicRoutes); // public PDF proxy fo
 app.use('/api/v1/attendance', attendanceRoutes);
 app.use('/api/v1/daily-log', dailyLogRoutes);
 
-// 404 handler
+// 404 handler — JSON for API clients, branded HTML page for browsers
 app.use((req, res) => {
+  const isApi = req.originalUrl.startsWith('/api/');
+  const wantsHtml = req.accepts(['html', 'json']) === 'html';
+  if (!isApi && wantsHtml) {
+    return res.status(404).sendFile(join(__dirname, '../public/404.html'));
+  }
   res.status(404).json({
     success: false,
     error: `Route ${req.method} ${req.originalUrl} not found.`,

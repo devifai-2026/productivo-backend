@@ -2854,7 +2854,9 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
         return;
       }
     } catch (_) { /* fall through to the message below */ }
-    showPayError('Payment not completed. If you were charged, contact support.');
+    const errEl2 = document.getElementById('pay-error');
+    errEl2.innerHTML = 'Payment not completed. If you were charged, <a href="/support" target="_blank" rel="noopener" style="color:#818CF8;text-decoration:underline;font-weight:700;">contact support</a>.';
+    errEl2.style.display = 'block';
     btn.disabled = false;
     btn.textContent = 'Proceed to Pay ₹1499 →';
   } catch (err) {
