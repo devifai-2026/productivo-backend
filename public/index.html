@@ -6,6 +6,9 @@
   <title>Productivo — One Platform. Your Entire Business.</title>
   <meta name="description" content="CRM, Projects, Invoices, WhatsApp and Meetings — all in one beautiful platform built for modern teams." />
 
+  <!-- Favicon — Continuum Loop mark -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3ClinearGradient%20id%3D%27f%27%20x1%3D%270%25%27%20y1%3D%270%25%27%20x2%3D%27100%25%27%20y2%3D%27100%25%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%23818CF8%27%2F%3E%3Cstop%20offset%3D%2755%25%27%20stop-color%3D%27%23A78BFA%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%2322D3EE%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20d%3D%27M30%2084%20V20%20H58%20a21%2021%200%200%201%200%2042%20H43%20V84%20Z%20M52%2027%20L41%2048%20H48%20L44%2062%20L58%2042%20H50%20L56%2027%20Z%27%20fill%3D%27url%28%23f%29%27%20fill-rule%3D%27evenodd%27%2F%3E%3C%2Fsvg%3E" />
+
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -103,11 +106,8 @@
     }
     .logo-mark {
       width: 28px; height: 28px;
-      background: linear-gradient(135deg, #6366F1 0%, #8B5CF6 100%);
-      border-radius: 8px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 0.7rem; font-weight: 900; color: #fff;
-      box-shadow: 0 0 16px rgba(99,102,241,0.5);
+      display: block; flex-shrink: 0;
+      filter: drop-shadow(0 0 12px rgba(129,140,248,0.45));
     }
     .nav-links { display: flex; align-items: center; gap: 24px; }
     .nav-links a {
@@ -1463,7 +1463,12 @@
 <!-- ─── NAV ─── -->
 <nav id="main-nav">
   <a href="/" class="logo">
-    <div class="logo-mark">P</div>
+    <svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
+      <defs><linearGradient id="bolt-p-nav" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#818CF8"/><stop offset="55%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#22D3EE"/>
+      </linearGradient></defs>
+      <path d="M30 84 V20 H58 a21 21 0 0 1 0 42 H43 V84 Z M52 27 L41 48 H48 L44 62 L58 42 H50 L56 27 Z" fill="url(#bolt-p-nav)" fill-rule="evenodd"/>
+    </svg>
     Productivo
   </a>
   <div class="nav-links nav-mobile-hide">
@@ -1475,6 +1480,7 @@
   </div>
   <a href="https://crm.productivo.in/signup" class="nav-cta nav-mobile-cta">Start Free →</a>
 </nav>
+
 
 <!-- ─── HERO ─── -->
 <section id="hero">
@@ -2577,7 +2583,12 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <div class="footer-brand-logo">
-        <div class="logo-mark">P</div>
+        <svg class="logo-mark" viewBox="0 0 100 100" aria-hidden="true">
+          <defs><linearGradient id="bolt-p-footer" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#818CF8"/><stop offset="55%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#22D3EE"/>
+          </linearGradient></defs>
+          <path d="M30 84 V20 H58 a21 21 0 0 1 0 42 H43 V84 Z M52 27 L41 48 H48 L44 62 L58 42 H50 L56 27 Z" fill="url(#bolt-p-footer)" fill-rule="evenodd"/>
+        </svg>
         Productivo
       </div>
       <p class="footer-tagline">The all-in-one business platform built for modern Indian teams.</p>
