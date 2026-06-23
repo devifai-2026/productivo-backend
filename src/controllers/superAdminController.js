@@ -10,6 +10,7 @@ import Client from '../models/Client.js';
 import Enquiry from '../models/Enquiry.js';
 import Purchase from '../models/Purchase.js';
 import Subscription from '../models/Subscription.js';
+import Visit from '../models/Visit.js';
 import Category from '../models/Category.js';
 import WhatsappFeature from '../models/WhatsappFeature.js';
 import { getDailyCount } from '../services/whatsappService.js';
@@ -152,6 +153,145 @@ export const getAllUsers = async (req, res) => {
   } catch (error) {
     console.error('SuperAdmin getAllUsers error:', error);
     return res.status(500).json({ success: false, error: 'Failed to fetch users.' });
+  }
+};
+
+/**
+ * GET /api/v1/superadmin/revenue
+ * MRR / revenue dashboard: active Pro subs, ARR/MRR, renewals due, churn,
+ * recent paid purchases. product_owner only.
+ */
+export const getRevenue = async (req, res) => {
+  try {
+    const PRO_ANNUAL = 1499; // ₹/year for Pro
+    const now = new Date();
+    const in30 = new Date(now.getTime() + 30 * 864e5);
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const [activePro, expiredPro, cancelledPro, renewalsDue, paidPurchases, addonPurchases, recentPaid] = await Promise.all([
+      Subscription.countDocuments({ plan: { $in: ['pro', 'enterprise'] }, status: 'active' }),
+      Subscription.countDocuments({ plan: { $in: ['pro', 'enterprise'] }, status: 'expired' }),
+      Subscription.countDocuments({ plan: { $in: ['pro', 'enterprise'] }, status: 'cancelled' }),
+      Subscription.find({ plan: { $in: ['pro', 'enterprise'] }, status: 'active', expiresAt: { $gte: now, $lte: in30 } })
+        .populate('userId', 'name email').sort({ expiresAt: 1 }).limit(50).lean(),
+      Purchase.aggregate([
+        { $match: { status: 'paid', type: { $ne: 'whatsapp_addon' } } },
+        { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' } } },
+      ]),
+      Purchase.aggregate([
+        { $match: { status: 'paid', type: 'whatsapp_addon' } },
+        { $group: { _id: null, count: { $sum: 1 }, total: { $sum: '$amount' } } },
+      ]),
+      Purchase.find({ status: 'paid' }).sort({ updatedAt: -1 }).limit(20)
+        .select('name email amount type plan updatedAt').lean(),
+    ]);
+
+    // Revenue this month (paid purchases updated this month)
+    const monthRevenueAgg = await Purchase.aggregate([
+      { $match: { status: 'paid', updatedAt: { $gte: startOfMonth } } },
+      { $group: { _id: null, total: { $sum: '$amount' } } },
+    ]);
+
+    const subscriptionRevenue = paidPurchases[0]?.total || 0;
+    const addonRevenue = addonPurchases[0]?.total || 0;
+    const arr = activePro * PRO_ANNUAL;          // annual recurring revenue (Pro is yearly)
+    const mrr = Math.round(arr / 12);            // normalised monthly
+    const totalPaid = activePro + expiredPro + cancelledPro;
+    const churnRate = totalPaid ? Math.round(((expiredPro + cancelledPro) / totalPaid) * 100) : 0;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        mrr,
+        arr,
+        activePro,
+        expiredPro,
+        cancelledPro,
+        churnRate,
+        revenue: {
+          subscriptions: subscriptionRevenue,
+          addons: addonRevenue,
+          total: subscriptionRevenue + addonRevenue,
+          thisMonth: monthRevenueAgg[0]?.total || 0,
+        },
+        renewalsDue: renewalsDue.map((s) => ({
+          name: s.userId?.name, email: s.userId?.email, plan: s.plan, expiresAt: s.expiresAt,
+        })),
+        recentPaid,
+      },
+    });
+  } catch (error) {
+    console.error('SuperAdmin revenue error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch revenue.' });
+  }
+};
+
+/**
+ * GET /api/v1/superadmin/funnel?days=30
+ * Acquisition funnel: visits → signups → paid, with per-campaign attribution.
+ * product_owner only.
+ */
+export const getFunnel = async (req, res) => {
+  try {
+    const days = Math.min(parseInt(req.query.days) || 30, 365);
+    const since = new Date(Date.now() - days * 864e5);
+
+    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries] = await Promise.all([
+      Visit.countDocuments({ createdAt: { $gte: since } }),
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: '$anonId' } },
+        { $count: 'n' },
+      ]),
+      Visit.countDocuments({ createdAt: { $gte: since }, conversionType: 'signup' }),
+      Visit.countDocuments({ createdAt: { $gte: since }, conversionType: 'paid' }),
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: {
+          _id: { $ifNull: ['$utmCampaign', ''] },
+          visits: { $sum: 1 },
+          signups: { $sum: { $cond: [{ $eq: ['$conversionType', 'signup'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $eq: ['$conversionType', 'paid'] }, 1, 0] } },
+          source: { $first: '$utmSource' },
+        } },
+        { $sort: { visits: -1 } },
+        { $limit: 25 },
+      ]),
+      Enquiry.countDocuments({ createdAt: { $gte: since } }),
+    ]);
+
+    const uniqueVisitors = uniqueVisitorsAgg[0]?.n || 0;
+    const conversions = signups + paidConversions;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        days,
+        stages: {
+          visits,
+          uniqueVisitors,
+          enquiries,
+          signups,
+          paid: paidConversions,
+        },
+        rates: {
+          visitToSignup: uniqueVisitors ? +((signups / uniqueVisitors) * 100).toFixed(1) : 0,
+          signupToPaid: signups ? +((paidConversions / signups) * 100).toFixed(1) : 0,
+          visitToPaid: uniqueVisitors ? +((paidConversions / uniqueVisitors) * 100).toFixed(2) : 0,
+        },
+        byCampaign: byCampaign.map((c) => ({
+          campaign: c._id || '(direct / none)',
+          source: c.source || '',
+          visits: c.visits,
+          signups: c.signups,
+          paid: c.paid,
+        })),
+        totalConversions: conversions,
+      },
+    });
+  } catch (error) {
+    console.error('SuperAdmin funnel error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch funnel.' });
   }
 };
 

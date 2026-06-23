@@ -27,6 +27,7 @@ import imageProxyRoutes from './routes/imageProxy.js';
 import whatsappRoutes from './routes/whatsapp.js';
 import locationRoutes from './routes/location.js';
 import enquiryRoutes from './routes/enquiries.js';
+import trackRoutes from './routes/track.js';
 import paymentRoutes from './routes/payments.js';
 import subscriptionRoutes from './routes/subscription.js';
 import featureFlagRoutes from './routes/featureFlags.js';
@@ -39,6 +40,8 @@ import { setSocketIo } from './controllers/whatsappController.js';
 import { setIo as setSharedIo, ADMIN_ROOM } from './lib/socket.js';
 
 const app = express();
+// SEO/security: don't advertise the framework in the X-Powered-By header.
+app.disable('x-powered-by');
 const httpServer = createServer(app);
 
 // Socket.io — rooms are keyed by organizationId so broadcasts are org-scoped
@@ -69,6 +72,26 @@ io.on('connection', (socket) => {
 setSocketIo(io);
 setSharedIo(io);
 
+// We sit behind nginx/CloudPanel. Trust the first proxy hop so Express can
+// read the X-Forwarded-* headers correctly — needed by express-rate-limit v7+
+// (otherwise crashes with ERR_ERL_KEY_GEN_IPV6) and by the canonical-host
+// redirect below (which reads req.hostname / req.protocol from those headers).
+app.set('trust proxy', 1);
+
+// SEO: enforce a single canonical host. The site is reachable at both
+// www.productivo.in and productivo.in, which Google treats as duplicate
+// content and which makes the page's <link rel="canonical"> (non-www) point
+// at a different URL than the one actually served. 301-redirect www → apex so
+// every request resolves to exactly one canonical URL.
+const CANONICAL_HOST = 'productivo.in';
+app.use((req, res, next) => {
+  const host = req.hostname; // X-Forwarded-Host aware via trust proxy
+  if (host === `www.${CANONICAL_HOST}`) {
+    return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
+  }
+  next();
+});
+
 // Static landing page — disable HTML caching so updates roll out instantly
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -82,11 +105,6 @@ app.use(express.static(join(__dirname, '../public'), {
     }
   },
 }));
-
-// We sit behind nginx/CloudPanel. Trust the first proxy hop so Express can
-// read X-Forwarded-For correctly (needed by express-rate-limit v7+, which
-// otherwise crashes with ERR_ERL_KEY_GEN_IPV6).
-app.set('trust proxy', 1);
 
 // Security & parsing middleware
 app.use(helmet({
@@ -136,6 +154,7 @@ app.use('/api/v1/whatsapp', whatsappRoutes);
 app.use('/api/v1/superadmin', superAdminRoutes);
 app.use('/api/v1/location', locationRoutes);
 app.use('/api/v1/enquiries', enquiryRoutes);
+app.use('/api/v1/track', trackRoutes);
 app.use('/api/v1/payments', paymentRoutes);
 app.use('/api/v1/subscription', subscriptionRoutes);
 app.use('/api/v1/feature-flags', featureFlagRoutes);

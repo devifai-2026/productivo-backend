@@ -7,6 +7,7 @@ import WhatsappAddon, { ADDON_FEATURES, ADDON_PRICES } from '../models/WhatsappA
 import { sendEmail } from '../services/emailService.js';
 import * as cashfree from '../services/cashfreeService.js';
 import { activateSubscription } from './subscriptionController.js';
+import { attributeConversion } from './trackController.js';
 
 const PRO_AMOUNT = 1499;
 const WEBHOOK_URL = 'https://www.productivo.in/api/v1/payments/webhook';
@@ -18,7 +19,7 @@ function buildOrderId(prefix, purchaseId) {
 // POST /api/v1/payments/initiate — landing page Pro plan upgrade
 export const initiatePayment = async (req, res) => {
   try {
-    const { name, email, phone } = req.body;
+    const { name, email, phone, anonId } = req.body;
     if (!name || !email || !phone) {
       return res.status(400).json({ success: false, error: 'Name, email and phone are required.' });
     }
@@ -30,6 +31,7 @@ export const initiatePayment = async (req, res) => {
       amount: PRO_AMOUNT,
       status: 'pending',
       type: 'new_lead',
+      anonId: anonId || '',
     });
 
     const baseUrl = req.headers.origin || 'https://www.productivo.in';
@@ -373,6 +375,9 @@ async function provisionAccountForPurchase(purchase) {
 
   purchase.userId = user._id;
   await purchase.save();
+
+  // Attribute this paid conversion to the visitor's originating ad/campaign.
+  if (purchase.anonId) attributeConversion(purchase.anonId, user._id, 'paid');
 
   return user._id;
 }

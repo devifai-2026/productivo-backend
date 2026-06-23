@@ -8,6 +8,7 @@ import Task from '../models/Task.js';
 import Invoice from '../models/Invoice.js';
 import Meeting from '../models/Meeting.js';
 import ActivityLog from '../models/ActivityLog.js';
+import { attributeConversion } from './trackController.js';
 import Category from '../models/Category.js';
 import WhatsappFeature from '../models/WhatsappFeature.js';
 import Purchase from '../models/Purchase.js';
@@ -152,7 +153,7 @@ export const signupVerifyOtp = async (req, res) => {
  */
 export const register = async (req, res) => {
   try {
-    const { name, email, password, orgName } = req.body;
+    const { name, email, password, orgName, anonId } = req.body;
 
     if (!name || !email || !password || !orgName) {
       return res.status(400).json({ success: false, error: 'Name, email, password and organisation name are required.' });
@@ -191,6 +192,9 @@ export const register = async (req, res) => {
 
     // Create free subscription
     await Subscription.create({ userId: user._id, plan: 'free' });
+
+    // Attribute this signup to the visitor's originating ad/campaign (best-effort).
+    if (anonId) attributeConversion(anonId, user._id, 'signup');
 
     // Send welcome email (non-blocking)
     sendEmail(

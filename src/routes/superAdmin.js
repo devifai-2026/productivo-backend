@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireProductOwner } from '../middleware/auth.js';
-import { getOverview, getLogs, getPayments, deletePayments, getUsers, getAllUsers, blockSuperadmin, deleteSuperadminAccount } from '../controllers/superAdminController.js';
+import { getOverview, getLogs, getPayments, deletePayments, getUsers, getAllUsers, getRevenue, getFunnel, blockSuperadmin, deleteSuperadminAccount } from '../controllers/superAdminController.js';
 
 const router = Router();
 
@@ -8,6 +8,8 @@ router.use(authenticate, requireProductOwner);
 
 router.get('/users', getUsers);
 router.get('/all-users', getAllUsers);
+router.get('/revenue', getRevenue);
+router.get('/funnel', getFunnel);
 router.get('/overview', getOverview);
 router.get('/logs', getLogs);
 router.get('/payments', getPayments);

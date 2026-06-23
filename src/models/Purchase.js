@@ -27,6 +27,8 @@ const purchaseSchema = new mongoose.Schema({
   // Email
   invoiceEmailSent:  { type: Boolean, default: false },
   addonActivated:    { type: Boolean, default: false },
+  // Ad attribution: the landing-page visitor cookie that initiated this purchase
+  anonId:            { type: String, default: '' },
 }, { timestamps: true });
 
 export default mongoose.model('Purchase', purchaseSchema);

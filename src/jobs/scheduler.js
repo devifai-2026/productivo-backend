@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import AttendanceEntry from '../models/AttendanceEntry.js';
 import TaskTimeLog from '../models/TaskTimeLog.js';
 import DailyLog from '../models/DailyLog.js';
+import Subscription from '../models/Subscription.js';
 import { acquireCronLock } from '../models/CronLock.js';
 import { sendEmail } from '../services/emailService.js';
 import { sendMessage } from '../services/whatsappService.js';
@@ -366,6 +367,76 @@ const carryOverDailyTodos = () => {
 /**
  * Initialize all cron jobs.
  */
+/**
+ * Daily 7:00 AM IST — subscription lifecycle:
+ *  1. Renewal reminders for Pro subs expiring in 7 / 3 / 1 days (email + WhatsApp).
+ *  2. Downgrade Pro subs whose expiresAt has passed → status 'expired'
+ *     (free limits then apply via Subscription.getLimits()).
+ */
+const checkSubscriptionExpiry = () => {
+  cron.schedule('0 7 * * *', async () => {
+    const { date } = istParts();
+    if (!(await acquireCronLock(`sub-expiry:${date}`, 23 * 60 * 60 * 1000))) return;
+
+    try {
+      const now = new Date();
+
+      // 1. Downgrade lapsed paid subscriptions
+      const lapsed = await Subscription.find({
+        plan: { $in: ['pro', 'enterprise'] },
+        status: 'active',
+        expiresAt: { $ne: null, $lt: now },
+      });
+      for (const sub of lapsed) {
+        sub.status = 'expired';
+        await sub.save();
+        const user = await User.findById(sub.userId).select('name email phoneNumber organizationId');
+        if (user) {
+          sendEmail(
+            user.email,
+            'Your Productivo Pro plan has expired',
+            `<p>Hi ${user.name || 'there'},</p><p>Your Productivo Pro subscription has expired and your account has moved to the Free plan. Renew anytime to restore Pro features.</p><p><a href="https://crm.productivo.in/plan">Renew Pro →</a></p>`
+          ).catch(() => {});
+        }
+      }
+      if (lapsed.length) console.log(`[CRON] Subscription expiry: downgraded ${lapsed.length} lapsed Pro sub(s).`);
+
+      // 2. Renewal reminders at 7 / 3 / 1 days before expiry
+      for (const days of [7, 3, 1]) {
+        const windowStart = new Date(now.getTime() + (days) * 864e5);
+        const windowEnd = new Date(now.getTime() + (days + 1) * 864e5);
+        const expiring = await Subscription.find({
+          plan: { $in: ['pro', 'enterprise'] },
+          status: 'active',
+          expiresAt: { $gte: windowStart, $lt: windowEnd },
+        });
+        for (const sub of expiring) {
+          const user = await User.findById(sub.userId).select('name email phoneNumber organizationId');
+          if (!user) continue;
+          sendEmail(
+            user.email,
+            `Your Productivo Pro plan expires in ${days} day${days > 1 ? 's' : ''}`,
+            `<p>Hi ${user.name || 'there'},</p><p>Your Productivo Pro subscription expires in <strong>${days} day${days > 1 ? 's' : ''}</strong>. Renew now to keep meetings, WhatsApp CRM and unlimited everything.</p><p><a href="https://crm.productivo.in/plan">Renew Pro →</a></p>`
+          ).catch(() => {});
+          if (user.phoneNumber && user.organizationId) {
+            const { enabled } = await isWhatsappEnabledForOrg(user.organizationId).catch(() => ({ enabled: false }));
+            if (enabled) {
+              sendMessage(
+                user.phoneNumber,
+                `Productivo: Your Pro plan expires in ${days} day${days > 1 ? 's' : ''}. Renew to keep all features — https://crm.productivo.in/plan`,
+                { organizationId: user.organizationId }
+              ).catch(() => {});
+            }
+          }
+        }
+        if (expiring.length) console.log(`[CRON] Subscription expiry: sent ${expiring.length} reminder(s) for T-${days}d.`);
+      }
+    } catch (err) {
+      console.error('[CRON] checkSubscriptionExpiry error:', err.message);
+    }
+  });
+};
+
 export const startScheduler = () => {
   console.log('Cron scheduler started.');
   scheduleTokenRefresh();
@@ -375,6 +446,7 @@ export const startScheduler = () => {
   checkOverdueReminders();
   checkoutForgottenSessions();
   carryOverDailyTodos();
+  checkSubscriptionExpiry();
 };
 
 export default startScheduler;
