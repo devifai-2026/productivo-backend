@@ -11,7 +11,7 @@ import { activateSubscription } from './subscriptionController.js';
 const PRO_AMOUNT = 1499;
 const WEBHOOK_URL = 'https://www.productivo.in/api/v1/payments/webhook';
 
-function buildLinkId(prefix, purchaseId) {
+function buildOrderId(prefix, purchaseId) {
   return `${prefix}_${purchaseId}_${Date.now().toString(36)}`;
 }
 
@@ -34,12 +34,13 @@ export const initiatePayment = async (req, res) => {
 
     const baseUrl = req.headers.origin || 'https://www.productivo.in';
     const returnUrl = `${baseUrl}/payment-success?pid=${purchase._id}`;
-    const linkId = buildLinkId('pro', purchase._id);
+    const orderId = buildOrderId('pro', purchase._id);
 
-    const link = await cashfree.createPaymentLink({
-      linkId,
+    const order = await cashfree.createOrder({
+      orderId,
       amount: PRO_AMOUNT,
-      purpose: 'Productivo Pro Plan - 1 Year',
+      note: 'Productivo Pro Plan - 1 Year',
+      customerId: String(purchase._id),
       customerName: name,
       customerEmail: email,
       customerPhone: phone,
@@ -47,14 +48,15 @@ export const initiatePayment = async (req, res) => {
       notifyUrl: WEBHOOK_URL,
     });
 
-    purchase.cashfreeLinkId = link.linkId;
-    purchase.cashfreeLinkStatus = link.status;
-    purchase.paymentUrl = link.linkUrl;
+    purchase.cashfreeOrderId = order.orderId;
+    purchase.cashfreePaymentSessionId = order.paymentSessionId;
+    purchase.cashfreeOrderStatus = order.status;
     await purchase.save();
 
     return res.status(200).json({
       success: true,
-      paymentUrl: link.linkUrl,
+      paymentSessionId: order.paymentSessionId,
+      orderId: order.orderId,
       purchaseId: purchase._id,
     });
   } catch (err) {
@@ -118,12 +120,13 @@ export const initiateAddonPayment = async (req, res) => {
 
     const baseUrl = req.headers.origin || 'https://crm.productivo.in';
     const returnUrl = `${baseUrl}/premium?pid=${purchase._id}&addon=1`;
-    const linkId = buildLinkId('addon', purchase._id);
+    const orderId = buildOrderId('addon', purchase._id);
 
-    const link = await cashfree.createPaymentLink({
-      linkId,
+    const order = await cashfree.createOrder({
+      orderId,
       amount,
-      purpose,
+      note: purpose,
+      customerId: String(user._id),
       customerName: user.name,
       customerEmail: user.email,
       customerPhone: phone,
@@ -131,14 +134,15 @@ export const initiateAddonPayment = async (req, res) => {
       notifyUrl: WEBHOOK_URL,
     });
 
-    purchase.cashfreeLinkId = link.linkId;
-    purchase.cashfreeLinkStatus = link.status;
-    purchase.paymentUrl = link.linkUrl;
+    purchase.cashfreeOrderId = order.orderId;
+    purchase.cashfreePaymentSessionId = order.paymentSessionId;
+    purchase.cashfreeOrderStatus = order.status;
     await purchase.save();
 
     return res.status(200).json({
       success: true,
-      paymentUrl: link.linkUrl,
+      paymentSessionId: order.paymentSessionId,
+      orderId: order.orderId,
       purchaseId: purchase._id,
       amount,
       features,
@@ -173,40 +177,27 @@ export const paymentWebhook = async (req, res) => {
     const data = event?.data || {};
     const type = event?.type || '';
 
-    // Two relevant payloads:
-    //  1) PAYMENT_LINK_EVENT   — data.link_id + data.link_status=PAID
-    //  2) PAYMENT_SUCCESS_WEBHOOK / PAYMENT_FAILED_WEBHOOK — nested order/payment
-    let linkId = data.link_id || data?.order?.order_tags?.link_id || '';
-    if (!linkId && data?.order?.order_id) {
-      // Some webhooks include the link_id in order_tags only when linked to a link
-      linkId = data.order.order_tags?.link_id || '';
-    }
+    // Orders API webhook shape (PAYMENT_SUCCESS_WEBHOOK / PAYMENT_FAILED_WEBHOOK):
+    //   data.order.order_id, data.payment.payment_status, data.payment.cf_payment_id
+    const orderId = data?.order?.order_id || '';
+    if (!orderId) return res.status(200).send('OK'); // not an order webhook we track
 
-    if (!linkId) {
-      // Fallback: treat by order_id — not relevant for our flow (we only use links)
-      return res.status(200).send('OK');
-    }
+    const purchase = await Purchase.findOne({ cashfreeOrderId: orderId });
+    if (!purchase) return res.status(200).send('OK'); // unknown order
 
-    const purchase = await Purchase.findOne({ cashfreeLinkId: linkId });
-    if (!purchase) return res.status(200).send('OK'); // unknown link
-
-    // Derive paid/failed from whichever shape we got
-    const linkStatus = data.link_status || '';
     const paymentStatus = data?.payment?.payment_status || ''; // SUCCESS / FAILED / USER_DROPPED / etc.
 
     const isPaid =
-      linkStatus === 'PAID' ||
       paymentStatus === 'SUCCESS' ||
       type === 'PAYMENT_SUCCESS_WEBHOOK';
 
     const isFailed =
-      linkStatus === 'EXPIRED' ||
-      linkStatus === 'CANCELLED' ||
       paymentStatus === 'FAILED' ||
+      paymentStatus === 'USER_DROPPED' ||
+      paymentStatus === 'CANCELLED' ||
       type === 'PAYMENT_FAILED_WEBHOOK';
 
-    if (linkStatus) purchase.cashfreeLinkStatus = linkStatus;
-    if (data?.order?.order_id) purchase.cashfreeOrderId = data.order.order_id;
+    if (paymentStatus) purchase.cashfreeOrderStatus = isPaid ? 'PAID' : purchase.cashfreeOrderStatus;
     if (data?.payment?.cf_payment_id) purchase.cashfreePaymentId = String(data.payment.cf_payment_id);
 
     if (isPaid) purchase.status = 'paid';
@@ -251,15 +242,16 @@ export const verifyPayment = async (req, res) => {
       return res.status(200).json({ success: true, status: 'paid', purchase });
     }
 
-    if (purchase.cashfreeLinkId) {
+    if (purchase.cashfreeOrderId) {
       try {
-        const link = await cashfree.getPaymentLink(purchase.cashfreeLinkId);
-        purchase.cashfreeLinkStatus = link.link_status || purchase.cashfreeLinkStatus;
-        if (link.link_status === 'PAID') {
+        const order = await cashfree.getOrder(purchase.cashfreeOrderId);
+        purchase.cashfreeOrderStatus = order.order_status || purchase.cashfreeOrderStatus;
+        if (order.order_status === 'PAID') {
           purchase.status = 'paid';
-          const orders = await cashfree.getPaymentLinkOrders(purchase.cashfreeLinkId).catch(() => []);
-          if (orders?.[0]?.order_id) purchase.cashfreeOrderId = orders[0].order_id;
-        } else if (link.link_status === 'EXPIRED' || link.link_status === 'CANCELLED') {
+          const payments = await cashfree.getOrderPayments(purchase.cashfreeOrderId).catch(() => []);
+          const ok = payments.find((p) => p.payment_status === 'SUCCESS') || payments[0];
+          if (ok?.cf_payment_id) purchase.cashfreePaymentId = String(ok.cf_payment_id);
+        } else if (order.order_status === 'EXPIRED' || order.order_status === 'TERMINATED') {
           purchase.status = 'failed';
         }
         await purchase.save();

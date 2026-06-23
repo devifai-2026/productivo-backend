@@ -15,12 +15,15 @@ const purchaseSchema = new mongoose.Schema({
   status:          { type: String, enum: ['pending', 'paid', 'failed'], default: 'pending' },
   // Linked user (superadmin) for in-app upgrade flow
   userId:          { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-  // Cashfree fields
-  cashfreeLinkId:    { type: String, default: '', index: true }, // our link_id (unique per Purchase)
-  cashfreeOrderId:   { type: String, default: '' },              // order_id once payment happens
-  cashfreePaymentId: { type: String, default: '' },              // cf_payment_id from webhook
-  cashfreeLinkStatus:{ type: String, default: '' },              // ACTIVE / PAID / EXPIRED / CANCELLED
-  paymentUrl:        { type: String, default: '' },              // link_url to redirect user
+  // Cashfree fields (Orders API — POST /orders)
+  cashfreeOrderId:          { type: String, default: '', index: true }, // our order_id (unique per Purchase)
+  cashfreePaymentSessionId: { type: String, default: '' },              // session id for the Checkout SDK
+  cashfreePaymentId:        { type: String, default: '' },              // cf_payment_id from webhook
+  cashfreeOrderStatus:      { type: String, default: '' },              // ACTIVE / PAID / EXPIRED / TERMINATED
+  // Legacy Payment-Link fields (kept for historical purchases; no longer written)
+  cashfreeLinkId:    { type: String, default: '', index: true },
+  cashfreeLinkStatus:{ type: String, default: '' },
+  paymentUrl:        { type: String, default: '' },
   // Email
   invoiceEmailSent:  { type: Boolean, default: false },
   addonActivated:    { type: Boolean, default: false },

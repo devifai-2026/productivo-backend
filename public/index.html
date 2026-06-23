@@ -17,6 +17,9 @@
   <!-- Three.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
 
+  <!-- Cashfree Checkout SDK -->
+  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -2828,7 +2831,7 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
     });
     const data = await res.json();
 
-    if (!res.ok || !data?.paymentUrl) {
+    if (!res.ok || !data?.paymentSessionId) {
       throw new Error(data?.error || 'Failed to start payment');
     }
 
@@ -2837,8 +2840,23 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
     sessionStorage.setItem('pay_email', email);
     sessionStorage.setItem('pay_phone', phone);
 
-    // Redirect to Cashfree hosted checkout
-    window.location.href = data.paymentUrl;
+    // Open Cashfree hosted checkout as a modal over this page.
+    const cashfree = window.Cashfree({ mode: 'production' });
+    await cashfree.checkout({ paymentSessionId: data.paymentSessionId, redirectTarget: '_modal' });
+
+    // Modal closed — confirm status with our backend, then route to success page.
+    btn.textContent = 'Verifying payment…';
+    try {
+      const v = await fetch('/api/v1/payments/verify?pid=' + encodeURIComponent(data.purchaseId));
+      const vd = await v.json();
+      if (vd?.status === 'paid') {
+        window.location.href = '/payment-success?pid=' + encodeURIComponent(data.purchaseId);
+        return;
+      }
+    } catch (_) { /* fall through to the message below */ }
+    showPayError('Payment not completed. If you were charged, contact support.');
+    btn.disabled = false;
+    btn.textContent = 'Proceed to Pay ₹1499 →';
   } catch (err) {
     errEl.textContent = err.message || 'Could not start payment. Please try again.';
     errEl.style.display = 'block';

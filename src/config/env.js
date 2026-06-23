@@ -85,7 +85,7 @@ const env = {
   cashfreeAppId: process.env.CASHFREE_APP_ID || '',
   cashfreeSecretKey: process.env.CASHFREE_SECRET_KEY || '',
   cashfreeBaseUrl: process.env.CASHFREE_BASE_URL || 'https://sandbox.cashfree.com/pg',
-  cashfreeApiVersion: process.env.CASHFREE_API_VERSION || '2022-09-01',
+  cashfreeApiVersion: process.env.CASHFREE_API_VERSION || '2023-08-01',
 };
 
 export default env;

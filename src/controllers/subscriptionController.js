@@ -113,12 +113,13 @@ export const initiateUpgrade = async (req, res) => {
 
     const baseUrl = req.headers.origin || 'https://www.productivo.in';
     const returnUrl = `${baseUrl}/payment-success?pid=${purchase._id}&upgrade=1`;
-    const linkId = `upgrade_${purchase._id}_${Date.now().toString(36)}`;
+    const orderId = `upgrade_${purchase._id}_${Date.now().toString(36)}`;
 
-    const link = await cashfree.createPaymentLink({
-      linkId,
+    const order = await cashfree.createOrder({
+      orderId,
       amount: PRO_AMOUNT,
-      purpose: 'Productivo Pro Plan - 1 Year',
+      note: 'Productivo Pro Plan - 1 Year',
+      customerId: String(userId || purchase._id),
       customerName: name,
       customerEmail: email,
       customerPhone: phone,
@@ -126,14 +127,15 @@ export const initiateUpgrade = async (req, res) => {
       notifyUrl: WEBHOOK_URL,
     });
 
-    purchase.cashfreeLinkId = link.linkId;
-    purchase.cashfreeLinkStatus = link.status;
-    purchase.paymentUrl = link.linkUrl;
+    purchase.cashfreeOrderId = order.orderId;
+    purchase.cashfreePaymentSessionId = order.paymentSessionId;
+    purchase.cashfreeOrderStatus = order.status;
     await purchase.save();
 
     return res.status(200).json({
       success: true,
-      paymentUrl: link.linkUrl,
+      paymentSessionId: order.paymentSessionId,
+      orderId: order.orderId,
       purchaseId: purchase._id,
     });
   } catch (err) {

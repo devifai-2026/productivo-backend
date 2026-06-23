@@ -31,13 +31,18 @@ function normalizePhone(raw) {
 }
 
 /**
- * Create a hosted Payment Link.
- * Returns { linkId, linkUrl, status, raw }.
+ * Create an Order (Cashfree Orders API — POST /orders).
+ * This is the core PG product (no special approval needed, unlike Payment Links).
+ * Returns { orderId, paymentSessionId, status, raw }.
+ *
+ * The frontend uses `paymentSessionId` with the Cashfree Checkout JS SDK
+ * (cashfree.checkout({ paymentSessionId })) to open the hosted checkout.
  */
-export async function createPaymentLink({
-  linkId,
+export async function createOrder({
+  orderId,
   amount,
-  purpose,
+  note,
+  customerId,
   customerName,
   customerEmail,
   customerPhone,
@@ -47,57 +52,59 @@ export async function createPaymentLink({
   requireConfig();
 
   const body = {
-    link_id: linkId,
-    link_amount: amount,
-    link_currency: 'INR',
-    link_purpose: purpose,
+    order_id: orderId,
+    order_amount: Number(amount),
+    order_currency: 'INR',
     customer_details: {
+      customer_id: String(customerId),
       customer_name: customerName,
       customer_email: customerEmail,
       customer_phone: normalizePhone(customerPhone),
     },
-    link_notify: { send_sms: false, send_email: false },
-    link_meta: {
+    order_meta: {
+      // return_url: customer lands here after payment (we append order_id for context).
       return_url: returnUrl,
       notify_url: notifyUrl,
     },
-    link_auto_reminders: false,
+    order_note: note,
   };
 
-  const { data } = await axios.post(`${env.cashfreeBaseUrl}/links`, body, {
+  const { data } = await axios.post(`${env.cashfreeBaseUrl}/orders`, body, {
     headers: headers(),
     timeout: 15000,
   });
 
   return {
-    linkId: data.link_id,
-    linkUrl: data.link_url,
-    status: data.link_status,
+    orderId: data.order_id,
+    paymentSessionId: data.payment_session_id,
+    status: data.order_status, // ACTIVE / PAID / EXPIRED / ...
     raw: data,
   };
 }
 
 /**
- * Fetch the current state of a Payment Link (status + linked orders).
+ * Fetch the current state of an Order (status + amount).
+ * GET /orders/{order_id}
  */
-export async function getPaymentLink(linkId) {
+export async function getOrder(orderId) {
   requireConfig();
-  const { data } = await axios.get(`${env.cashfreeBaseUrl}/links/${encodeURIComponent(linkId)}`, {
-    headers: headers(),
-    timeout: 15000,
-  });
-  return data;
+  const { data } = await axios.get(
+    `${env.cashfreeBaseUrl}/orders/${encodeURIComponent(orderId)}`,
+    { headers: headers(), timeout: 15000 }
+  );
+  return data; // includes order_status: ACTIVE | PAID | EXPIRED | ...
 }
 
 /**
- * Fetch orders associated with a Payment Link to grab the order_id + payment_id.
+ * Fetch payments made against an Order (to grab cf_payment_id + payment_status).
+ * GET /orders/{order_id}/payments
  */
-export async function getPaymentLinkOrders(linkId) {
+export async function getOrderPayments(orderId) {
   requireConfig();
-  const { data } = await axios.get(`${env.cashfreeBaseUrl}/links/${encodeURIComponent(linkId)}/orders`, {
-    headers: headers(),
-    timeout: 15000,
-  });
+  const { data } = await axios.get(
+    `${env.cashfreeBaseUrl}/orders/${encodeURIComponent(orderId)}/payments`,
+    { headers: headers(), timeout: 15000 }
+  );
   return Array.isArray(data) ? data : [];
 }
 
@@ -123,8 +130,8 @@ export function verifyWebhookSignature({ rawBody, timestamp, signature }) {
 }
 
 export default {
-  createPaymentLink,
-  getPaymentLink,
-  getPaymentLinkOrders,
+  createOrder,
+  getOrder,
+  getOrderPayments,
   verifyWebhookSignature,
 };
