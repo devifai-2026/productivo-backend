@@ -53,7 +53,8 @@ function cleanPhone(phone) {
  * @param {string} phoneNumber - e.g. "+919876543210" or "919876543210"
  * @param {string} message
  */
-export const sendMessage = async (phoneNumber, message) => {
+export const sendMessage = async (phoneNumber, message, opts = {}) => {
+  const { organizationId = null } = opts;
   try {
     checkDailyLimit();
     const waClient = buildClient();
@@ -65,12 +66,12 @@ export const sendMessage = async (phoneNumber, message) => {
       text: { preview_url: false, body: message },
     });
     console.log(`[WA] Text sent to ${phoneNumber} — id: ${response.data?.messages?.[0]?.id}`);
-    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: message.substring(0, 100), success: true }).catch(() => {});
+    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: message.substring(0, 100), success: true, organizationId }).catch(() => {});
     return { success: true, data: response.data };
   } catch (error) {
     const errMsg = error.response?.data?.error?.message || error.message;
     console.error(`[WA] sendMessage error to ${phoneNumber}:`, errMsg);
-    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: message.substring(0, 100), success: false, errorMsg: errMsg }).catch(() => {});
+    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: message.substring(0, 100), success: false, errorMsg: errMsg, organizationId }).catch(() => {});
     return { success: false, error: errMsg };
   }
 };
@@ -81,10 +82,10 @@ export const sendMessage = async (phoneNumber, message) => {
  * @param {string[]} phoneNumbers
  * @param {string} message
  */
-export const sendToGroup = async (phoneNumbers, message) => {
+export const sendToGroup = async (phoneNumbers, message, opts = {}) => {
   const results = [];
   for (const phone of phoneNumbers) {
-    const res = await sendMessage(phone, message);
+    const res = await sendMessage(phone, message, opts);
     results.push({ phone, ...res });
   }
   return results;
@@ -97,7 +98,8 @@ export const sendToGroup = async (phoneNumbers, message) => {
  * @param {string} caption
  * @param {string} filename
  */
-export const sendDocument = async (phoneNumber, documentUrl, caption = '', filename = 'document.pdf') => {
+export const sendDocument = async (phoneNumber, documentUrl, caption = '', filename = 'document.pdf', opts = {}) => {
+  const { organizationId = null } = opts;
   try {
     checkDailyLimit();
     const waClient = buildClient();
@@ -113,12 +115,12 @@ export const sendDocument = async (phoneNumber, documentUrl, caption = '', filen
       },
     });
     console.log(`[WA] Document sent to ${phoneNumber}`);
-    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: `document: ${filename}`, success: true }).catch(() => {});
+    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: `document: ${filename}`, success: true, organizationId }).catch(() => {});
     return { success: true, data: response.data };
   } catch (error) {
     const errMsg = error.response?.data?.error?.message || error.message;
     console.error(`[WA] sendDocument error to ${phoneNumber}:`, errMsg);
-    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: `document: ${filename}`, success: false, errorMsg: errMsg }).catch(() => {});
+    ActivityLog.create({ type: 'whatsapp', to: phoneNumber, subject: `document: ${filename}`, success: false, errorMsg: errMsg, organizationId }).catch(() => {});
     return { success: false, error: errMsg };
   }
 };

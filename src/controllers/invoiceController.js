@@ -168,7 +168,8 @@ export const create = async (req, res) => {
               : client.whatsappNumber;
             sendMessage(
               phone,
-              `New Invoice ${invoiceNumber} from ${orgName}\nAmount: ₹${total.toLocaleString('en-IN')}\nPlease check your email for the invoice PDF.\n\n— ${orgName}`
+              `New Invoice ${invoiceNumber} from ${orgName}\nAmount: ₹${total.toLocaleString('en-IN')}\nPlease check your email for the invoice PDF.\n\n— ${orgName}`,
+              { organizationId }
             ).catch((e) => console.error('[Invoice] Create WA error:', e.message));
           }
         }
@@ -577,7 +578,9 @@ export const sendInvoice = async (req, res) => {
         results.whatsapp = await sendDocument(
           whatsappNumber,
           invoice.pdfUrl,
-          `Invoice ${invoice.invoiceNumber} from ${org.name} - Total: ${invoice.total}`
+          `Invoice ${invoice.invoiceNumber} from ${org.name} - Total: ${invoice.total}`,
+          'invoice.pdf',
+          { organizationId: invoice.organizationId }
         );
         sentVia.push('whatsapp');
       }

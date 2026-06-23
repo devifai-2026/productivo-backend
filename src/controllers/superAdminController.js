@@ -79,6 +79,83 @@ export const getUsers = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/superadmin/all-users?search=&role=&page=1&limit=50
+ * Lists ALL users across every role (not just superadmins), with their org
+ * name and plan. product_owner only. Built for the PO "All Users" view.
+ */
+export const getAllUsers = async (req, res) => {
+  try {
+    const { search, role, page = 1, limit = 50 } = req.query;
+    const filter = {};
+    if (role) filter.role = role;
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { email: { $regex: search, $options: 'i' } },
+      ];
+    }
+
+    const skip = (parseInt(page) - 1) * parseInt(limit);
+    const [total, usersDocs, roleCounts] = await Promise.all([
+      User.countDocuments(filter),
+      User.find(filter)
+        .select('-passwordHash -mpinHash')
+        .populate('organizationId', 'name parentOrgId')
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(parseInt(limit))
+        .lean(),
+      // Always return the full per-role breakdown (ignores search/pagination)
+      User.aggregate([{ $group: { _id: '$role', count: { $sum: 1 } } }]),
+    ]);
+
+    // Resolve plan per user: a user's plan comes from their superadmin's
+    // Subscription. For a superadmin that's their own; for org members it's
+    // their org's superadmin. Cheap approach: map orgId -> superadminId -> plan.
+    const orgIds = usersDocs.map((u) => u.organizationId?._id).filter(Boolean);
+    const orgs = await Organization.find({ _id: { $in: orgIds } })
+      .select('superadminId').lean();
+    const orgToSa = new Map(orgs.map((o) => [String(o._id), String(o.superadminId)]));
+
+    const saIds = [
+      ...new Set([
+        ...usersDocs.filter((u) => u.role === 'superadmin').map((u) => String(u._id)),
+        ...orgToSa.values(),
+      ]),
+    ];
+    const subs = await Subscription.find({ userId: { $in: saIds } })
+      .select('userId plan status').lean();
+    const saToPlan = new Map(subs.map((s) => [String(s.userId), s.plan]));
+
+    const users = usersDocs.map((u) => {
+      const saId = u.role === 'superadmin'
+        ? String(u._id)
+        : orgToSa.get(String(u.organizationId?._id));
+      return {
+        ...u,
+        orgName: u.organizationId?.name || null,
+        plan: saId ? (saToPlan.get(saId) || 'free') : null,
+      };
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        users,
+        roleCounts: roleCounts.reduce((acc, r) => ({ ...acc, [r._id || 'unknown']: r.count }), {}),
+        pagination: {
+          total, page: parseInt(page), limit: parseInt(limit),
+          pages: Math.ceil(total / parseInt(limit)),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('SuperAdmin getAllUsers error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch users.' });
+  }
+};
+
+/**
  * GET /api/v1/superadmin/overview
  * Full platform overview: API logs, email/WA usage, DB stats.
  * Superadmin only.
@@ -409,10 +486,22 @@ export const deleteSuperadminAccount = async (req, res) => {
  */
 export const getLogs = async (req, res) => {
   try {
-    const { type, page = 1, limit = 50, success } = req.query;
+    const { type, page = 1, limit = 50, success, startDate, endDate } = req.query;
     const filter = {};
     if (type) filter.type = type;
     if (success !== undefined) filter.success = success === 'true';
+
+    // Optional date-range filter on createdAt. Omitting both = ALL TIME.
+    const createdAt = {};
+    if (startDate) {
+      const start = new Date(startDate);
+      if (!isNaN(start)) createdAt.$gte = start;
+    }
+    if (endDate) {
+      const end = new Date(endDate);
+      if (!isNaN(end)) createdAt.$lte = end;
+    }
+    if (Object.keys(createdAt).length) filter.createdAt = createdAt;
 
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [logs, total] = await Promise.all([

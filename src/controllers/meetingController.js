@@ -117,7 +117,9 @@ export const create = async (req, res) => {
       const project = await Project.findById(projectId).lean();
       if (project && project.members && project.members.length > 0) {
         for (const member of project.members) {
-          if (!member.email && !member.whatsappNumber) continue;
+          // Attendee.email is required by the Meeting schema, so a member with
+          // no email can't be added as an attendee — skip them.
+          if (!member.email) continue;
 
           const alreadyAdded = finalAttendees.some(
             (a) =>
@@ -126,13 +128,17 @@ export const create = async (req, res) => {
           );
 
           if (!alreadyAdded) {
+            // Project roles are employee|client|maintainer; the Meeting attendee
+            // enum only allows organizer|attendee|client. Map clients through,
+            // everyone else becomes a generic attendee.
+            const attendeeType = member.role === 'client' ? 'client' : 'attendee';
             finalAttendees.push({
-              email: member.email || '',
+              email: member.email,
               name: member.name,
               whatsapp: member.whatsappNumber
                 ? `${member.countryCode || '+91'}${member.whatsappNumber}`.replace(/^\+\+/, '+')
                 : null,
-              type: member.role,
+              type: attendeeType,
             });
           }
         }

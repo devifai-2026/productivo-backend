@@ -2,9 +2,10 @@ import mongoose from 'mongoose';
 
 const attendeeSchema = new mongoose.Schema(
   {
+    // Optional: an attendee may be reachable by WhatsApp only (no email).
     email: {
       type: String,
-      required: true,
+      default: '',
       lowercase: true,
       trim: true,
     },
@@ -16,9 +17,10 @@ const attendeeSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    // Free-form role/type. The create handler assigns the org member's role
+    // (employee/maintainer/etc.), so this is intentionally not enum-locked.
     type: {
       type: String,
-      enum: ['organizer', 'attendee', 'client'],
       default: 'attendee',
     },
   },

@@ -80,8 +80,14 @@ const userSchema = new mongoose.Schema(
 );
 
 userSchema.index({ organizationId: 1 });
-// Unique phone number across all users. `sparse` so multiple users without phone don't collide.
-userSchema.index({ phoneNumber: 1 }, { unique: true, sparse: true });
+// Unique phone number across all users — but only among users who actually have
+// one. A plain `sparse` index still indexes explicitly-stored `null`s (our default
+// is null), so the 2nd phone-less user collided with E11000. A PARTIAL index keyed
+// on `$type: string` indexes real phone numbers only and ignores null/absent.
+userSchema.index(
+  { phoneNumber: 1 },
+  { unique: true, partialFilterExpression: { phoneNumber: { $type: 'string' } } }
+);
 
 const User = mongoose.model('User', userSchema);
 
