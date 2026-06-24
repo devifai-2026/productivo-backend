@@ -157,6 +157,42 @@ export const getAllUsers = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/superadmin/phone-requests?status=pending
+ * Platform-wide phone-change requests (all orgs). product_owner only.
+ */
+export const getPhoneRequests = async (req, res) => {
+  try {
+    const PhoneChangeRequest = (await import('../models/PhoneChangeRequest.js')).default;
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+
+    const requests = await PhoneChangeRequest.find(filter)
+      .populate('userId', 'name email phoneNumber role')
+      .populate('superadminId', 'name email')
+      .populate('organizationId', 'name')
+      .sort({ createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    const counts = await PhoneChangeRequest.aggregate([
+      { $group: { _id: '$status', n: { $sum: 1 } } },
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        requests,
+        counts: counts.reduce((a, c) => ({ ...a, [c._id]: c.n }), {}),
+      },
+    });
+  } catch (error) {
+    console.error('SuperAdmin phone-requests error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch phone requests.' });
+  }
+};
+
+/**
  * GET /api/v1/superadmin/revenue
  * MRR / revenue dashboard: active Pro subs, ARR/MRR, renewals due, churn,
  * recent paid purchases. product_owner only.
