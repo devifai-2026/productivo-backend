@@ -27,9 +27,16 @@ export const signupRequestOtp = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Email is required.' });
     }
 
+    // Only block COMPLETED accounts. An abandoned OTP signup leaves an
+    // `isActive:false` placeholder (no org); that user must be allowed to
+    // re-request an OTP, otherwise their email is locked out forever.
     const existing = await User.findOne({ email });
-    if (existing) {
-      return res.status(400).json({ success: false, error: 'An account with this email already exists.' });
+    if (existing && existing.isActive) {
+      return res.status(409).json({
+        success: false,
+        error: 'An account with this email already exists. Please log in instead.',
+        code: 'ACCOUNT_EXISTS',
+      });
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
