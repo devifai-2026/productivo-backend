@@ -325,15 +325,23 @@ export const getRevenue = async (req, res) => {
  */
 export const getFunnel = async (req, res) => {
   try {
-    const days = Math.min(parseInt(req.query.days) || 30, 365);
-    const since = new Date(Date.now() - days * 864e5);
+    // Time window: prefer `minutes` (for 30m/12h/24h slots), else `days`.
+    let windowMs;
+    if (req.query.minutes) {
+      windowMs = Math.min(parseInt(req.query.minutes) || 0, 525600) * 60000; // cap 1yr
+    } else {
+      const days = Math.min(parseInt(req.query.days) || 30, 365);
+      windowMs = days * 864e5;
+    }
+    const since = new Date(Date.now() - windowMs);
+    const days = Math.max(1, Math.round(windowMs / 864e5)); // kept for the daily-series bucketing
     // Optional location search — matches city/region/country/ISP on recent visits.
     const loc = (req.query.loc || '').toString().trim();
     const locRe = loc ? new RegExp(loc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
     const recentMatch = { createdAt: { $gte: since } };
     if (locRe) recentMatch.$or = [{ city: locRe }, { region: locRe }, { country: locRe }, { isp: locRe }];
 
-    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits, byDevice, byOs, daily, byGeo] = await Promise.all([
+    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits, byDevice, byOs, daily, byGeo, timeline] = await Promise.all([
       Visit.countDocuments({ createdAt: { $gte: since } }),
       Visit.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -355,11 +363,25 @@ export const getFunnel = async (req, res) => {
         { $limit: 25 },
       ]),
       Enquiry.countDocuments({ createdAt: { $gte: since } }),
-      Visit.find(recentMatch)
-        .sort({ createdAt: -1 })
-        .limit(100)
-        .select('ip city region country isp isMobile isProxy isHosting device os utmCampaign utmSource referrer conversionType createdAt')
-        .lean(),
+      // Group repeat visits by the same visitor (anonId) so reloads collapse
+      // into one row with a visit count + their latest details.
+      Visit.aggregate([
+        { $match: recentMatch },
+        { $sort: { createdAt: -1 } },
+        { $group: {
+          _id: '$anonId',
+          count: { $sum: 1 },
+          firstSeen: { $min: '$createdAt' },
+          lastSeen: { $max: '$createdAt' },
+          ip: { $first: '$ip' }, city: { $first: '$city' }, country: { $first: '$country' },
+          isp: { $first: '$isp' }, isMobile: { $first: '$isMobile' }, isProxy: { $first: '$isProxy' },
+          isHosting: { $first: '$isHosting' }, device: { $first: '$device' }, os: { $first: '$os' },
+          utmCampaign: { $first: '$utmCampaign' }, utmSource: { $first: '$utmSource' },
+          conversionType: { $max: '$conversionType' },
+        } },
+        { $sort: { lastSeen: -1 } },
+        { $limit: 100 },
+      ]),
       // device split (mobile/tablet/desktop)
       Visit.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -392,6 +414,20 @@ export const getFunnel = async (req, res) => {
         } },
         { $sort: { visits: -1 } },
         { $limit: 20 },
+      ]),
+      // timeline for the "requests over time" area chart — bucket granularity
+      // adapts to the window: per-minute for <=24h, else per-hour.
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: {
+          _id: { $dateToString: {
+            format: windowMs <= 24 * 36e5 ? '%H:%M' : '%m-%d %H:00',
+            date: '$createdAt', timezone: 'Asia/Kolkata',
+          } },
+          visits: { $sum: 1 },
+        } },
+        { $sort: { _id: 1 } },
+        { $limit: 500 },
       ]),
     ]);
 
@@ -434,7 +470,9 @@ export const getFunnel = async (req, res) => {
           campaign: v.utmCampaign || '(direct)',
           source: v.utmSource || '',
           converted: v.conversionType || '',
-          at: v.createdAt,
+          count: v.count || 1,        // how many times this visitor loaded the page
+          at: v.lastSeen,             // most recent visit
+          firstAt: v.firstSeen,
         })),
         byDevice: byDevice.map((d) => ({ name: d._id || 'unknown', value: d.n })),
         byOs: byOs.map((o) => ({ name: o._id || 'unknown', value: o.n })),
@@ -445,6 +483,7 @@ export const getFunnel = async (req, res) => {
           country: g._id.country || '',
           visits: g.visits, signups: g.signups, paid: g.paid,
         })),
+        timeline: timeline.map((t) => ({ t: t._id, visits: t.visits })),
       },
     });
   } catch (error) {
