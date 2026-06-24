@@ -63,13 +63,20 @@ async function countUsage(resource, superadminId, subscription) {
     }
 
     case 'users': {
-      // Count all active members across owned orgs + the superadmin themselves
-      const memberCount = await User.countDocuments({
-        organizationId: { $in: orgIds },
+      // Count DISTINCT active members: anyone in the owned orgs, OR the
+      // superadmin themselves. Using $or + _id dedup avoids the double-count
+      // that `count + 1` caused when the superadmin's own record already lives
+      // inside their org (a fresh solo signup showed 2/10 instead of 1/10),
+      // while still counting the superadmin when their org link dangles.
+      const ids = await User.distinct('_id', {
         isActive: true,
         role: { $ne: 'product_owner' },
+        $or: [
+          { organizationId: { $in: orgIds } },
+          { _id: superadminId },
+        ],
       });
-      return memberCount + 1; // +1 for the superadmin themselves
+      return ids.length;
     }
 
     case 'subOrgs':
