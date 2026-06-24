@@ -157,6 +157,48 @@ export const getAllUsers = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/superadmin/visitor/:anonId
+ * One visitor's session: their visits (with duration/geo/device) + their clicks
+ * (for a per-lead heatmap). product_owner only.
+ */
+export const getVisitor = async (req, res) => {
+  try {
+    const Click = (await import('../models/Click.js')).default;
+    const anonId = String(req.params.anonId || '').slice(0, 64);
+    if (!anonId) return res.status(400).json({ success: false, error: 'anonId required.' });
+
+    const [visits, clicks] = await Promise.all([
+      Visit.find({ anonId }).sort({ createdAt: -1 }).limit(50)
+        .select('city region country isp device os lat lon durationSec utmCampaign utmSource conversionType createdAt').lean(),
+      Click.aggregate([
+        { $match: { anonId } },
+        { $group: { _id: { x: { $round: ['$xPct', 0] }, y: { $round: ['$yPct', 0] } }, value: { $sum: 1 }, label: { $first: '$label' } } },
+        { $project: { _id: 0, x: '$_id.x', y: '$_id.y', value: 1, label: 1 } },
+        { $limit: 2000 },
+      ]),
+    ]);
+
+    const totalDuration = visits.reduce((s, v) => s + (v.durationSec || 0), 0);
+    const latest = visits[0] || {};
+    return res.status(200).json({
+      success: true,
+      data: {
+        anonId,
+        visitCount: visits.length,
+        totalDurationSec: totalDuration,
+        location: [latest.city, latest.country].filter(Boolean).join(', ') || '',
+        isp: latest.isp || '', device: latest.device || '', os: latest.os || '',
+        converted: visits.find((v) => v.conversionType)?.conversionType || '',
+        visits, clicks,
+      },
+    });
+  } catch (error) {
+    console.error('SuperAdmin getVisitor error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch visitor.' });
+  }
+};
+
+/**
  * GET /api/v1/superadmin/signup-funnel?days=30
  * Signup-page drop-off: how many reached each step. product_owner only.
  */
@@ -417,6 +459,7 @@ export const getFunnel = async (req, res) => {
           isHosting: { $first: '$isHosting' }, device: { $first: '$device' }, os: { $first: '$os' },
           utmCampaign: { $first: '$utmCampaign' }, utmSource: { $first: '$utmSource' },
           conversionType: { $max: '$conversionType' },
+          durationSec: { $sum: '$durationSec' },
         } },
         { $sort: { lastSeen: -1 } },
         { $limit: 100 },
@@ -515,6 +558,8 @@ export const getFunnel = async (req, res) => {
           count: v.count || 1,        // how many times this visitor loaded the page
           at: v.lastSeen,             // most recent visit
           firstAt: v.firstSeen,
+          anonId: v._id || '',        // for the per-lead drill-down
+          durationSec: v.durationSec || 0,
         })),
         byDevice: byDevice.map((d) => ({ name: d._id || 'unknown', value: d.n })),
         byOs: byOs.map((o) => ({ name: o._id || 'unknown', value: o.n })),

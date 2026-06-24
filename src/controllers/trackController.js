@@ -30,28 +30,48 @@ export const recordSignupEvent = async (req, res) => {
   }
 };
 
+// Primary geo provider: ip-api.com (free, ~45 req/min, no monthly cap).
+async function lookupIpApi(ip) {
+  try {
+    const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,isp,mobile,proxy,hosting`, { signal: AbortSignal.timeout(4000) });
+    const g = await res.json();
+    if (g?.status !== 'success') return null;
+    return {
+      city: g.city || '', region: g.regionName || '', country: g.country || '',
+      lat: typeof g.lat === 'number' ? g.lat : null,
+      lon: typeof g.lon === 'number' ? g.lon : null,
+      isp: g.isp || '', isMobile: !!g.mobile, isProxy: !!g.proxy, isHosting: !!g.hosting,
+    };
+  } catch { return null; }
+}
+
+// Fallback: ipwho.is (free, no key, no documented limit) — used if ip-api fails.
+async function lookupIpWho(ip) {
+  try {
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(ip)}`, { signal: AbortSignal.timeout(4000) });
+    const g = await res.json();
+    if (!g?.success) return null;
+    const conn = g.connection || {};
+    return {
+      city: g.city || '', region: g.region || '', country: g.country || '',
+      lat: typeof g.latitude === 'number' ? g.latitude : null,
+      lon: typeof g.longitude === 'number' ? g.longitude : null,
+      isp: conn.isp || conn.org || '',
+    };
+  } catch { return null; }
+}
+
 /**
- * Best-effort geo-IP resolution (free, no-key). Runs AFTER the visit is saved
- * so it never delays the response, then patches the Visit with city/country.
- * Skips private/empty IPs.
+ * Best-effort geo-IP resolution. Runs AFTER the visit is saved so it never
+ * delays the response. ip-api primary, ipwho.is fallback. Skips private IPs.
  */
 async function geolocateVisit(visitId, ip) {
   if (!ip || ip === '::1' || ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.')) return;
   try {
-    const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,isp,mobile,proxy,hosting`, {
-      signal: AbortSignal.timeout(4000),
-    });
-    const g = await res.json();
-    if (g?.status === 'success') {
-      await Visit.updateOne(
-        { _id: visitId },
-        { $set: {
-          city: g.city || '', region: g.regionName || '', country: g.country || '',
-          lat: typeof g.lat === 'number' ? g.lat : null,
-          lon: typeof g.lon === 'number' ? g.lon : null,
-          isp: g.isp || '', isMobile: !!g.mobile, isProxy: !!g.proxy, isHosting: !!g.hosting,
-        } }
-      );
+    let geo = await lookupIpApi(ip);
+    if (!geo) geo = await lookupIpWho(ip); // free, no-key fallback if ip-api fails/rate-limits
+    if (geo) {
+      await Visit.updateOne({ _id: visitId }, { $set: geo });
     }
   } catch {
     /* geo failures are non-fatal */
@@ -99,6 +119,29 @@ export const recordVisit = async (req, res) => {
   } catch (err) {
     // Swallow errors — tracking failures must not surface to visitors.
     console.error('recordVisit error:', err.message);
+    return res.status(200).json({ success: false });
+  }
+};
+
+/**
+ * POST /api/v1/track/duration  (public, no auth)
+ * Records time-on-page for a visitor's most recent visit (sent on page leave).
+ * Body: { anonId, seconds }
+ */
+export const recordDuration = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const anonId = String(b.anonId || '').trim().slice(0, 64);
+    const seconds = Math.min(parseInt(b.seconds) || 0, 86400); // cap 24h
+    if (!anonId || seconds <= 0) return res.status(200).json({ success: true });
+    // Update the visitor's most recent visit (keep the longer value if re-sent).
+    const latest = await Visit.findOne({ anonId }).sort({ createdAt: -1 }).select('_id durationSec');
+    if (latest && seconds > (latest.durationSec || 0)) {
+      await Visit.updateOne({ _id: latest._id }, { $set: { durationSec: seconds } });
+    }
+    return res.status(201).json({ success: true });
+  } catch (err) {
+    console.error('recordDuration error:', err.message);
     return res.status(200).json({ success: false });
   }
 };

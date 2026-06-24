@@ -28,6 +28,7 @@ const visitSchema = new mongoose.Schema(
     // Context
     landingPath: { type: String, default: '/' },
     referrer: { type: String, default: '' },
+    durationSec: { type: Number, default: 0 }, // time on page (sent on leave)
     userAgent: { type: String, default: '' },
     // Derived from userAgent at record time (no extra lookup)
     device: { type: String, default: '' },   // 'mobile' | 'tablet' | 'desktop'

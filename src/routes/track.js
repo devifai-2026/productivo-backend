@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { recordVisit, recordClicks, recordSignupEvent } from '../controllers/trackController.js';
+import { recordVisit, recordClicks, recordSignupEvent, recordDuration } from '../controllers/trackController.js';
 
 const router = Router();
 
@@ -25,5 +25,6 @@ const clickLimiter = rateLimit({
 router.post('/visit', visitLimiter, recordVisit);
 router.post('/click', clickLimiter, recordClicks);
 router.post('/signup-event', clickLimiter, recordSignupEvent);
+router.post('/duration', clickLimiter, recordDuration);
 
 export default router;
