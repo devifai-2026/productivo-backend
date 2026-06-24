@@ -272,7 +272,7 @@ export const getFunnel = async (req, res) => {
     const days = Math.min(parseInt(req.query.days) || 30, 365);
     const since = new Date(Date.now() - days * 864e5);
 
-    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries] = await Promise.all([
+    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits] = await Promise.all([
       Visit.countDocuments({ createdAt: { $gte: since } }),
       Visit.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -294,6 +294,11 @@ export const getFunnel = async (req, res) => {
         { $limit: 25 },
       ]),
       Enquiry.countDocuments({ createdAt: { $gte: since } }),
+      Visit.find({ createdAt: { $gte: since } })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .select('ip city region country utmCampaign utmSource referrer conversionType createdAt')
+        .lean(),
     ]);
 
     const uniqueVisitors = uniqueVisitorsAgg[0]?.n || 0;
@@ -323,6 +328,14 @@ export const getFunnel = async (req, res) => {
           paid: c.paid,
         })),
         totalConversions: conversions,
+        recentVisits: recentVisits.map((v) => ({
+          ip: v.ip || '',
+          location: [v.city, v.country].filter(Boolean).join(', ') || '',
+          campaign: v.utmCampaign || '(direct)',
+          source: v.utmSource || '',
+          converted: v.conversionType || '',
+          at: v.createdAt,
+        })),
       },
     });
   } catch (error) {

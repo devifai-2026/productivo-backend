@@ -30,6 +30,10 @@ const visitSchema = new mongoose.Schema(
     referrer: { type: String, default: '' },
     userAgent: { type: String, default: '' },
     ip: { type: String, default: '' },
+    // Geo (resolved from IP, best-effort, async after the visit is recorded)
+    city: { type: String, default: '' },
+    region: { type: String, default: '' },
+    country: { type: String, default: '' },
 
     // Conversion stitching — set when this anonId later converts.
     convertedUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },

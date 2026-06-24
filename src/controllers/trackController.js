@@ -1,4 +1,28 @@
 import Visit from '../models/Visit.js';
+import { clientIp } from '../lib/clientIp.js';
+
+/**
+ * Best-effort geo-IP resolution (free, no-key). Runs AFTER the visit is saved
+ * so it never delays the response, then patches the Visit with city/country.
+ * Skips private/empty IPs.
+ */
+async function geolocateVisit(visitId, ip) {
+  if (!ip || ip === '::1' || ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.')) return;
+  try {
+    const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    const g = await res.json();
+    if (g?.status === 'success') {
+      await Visit.updateOne(
+        { _id: visitId },
+        { $set: { city: g.city || '', region: g.regionName || '', country: g.country || '' } }
+      );
+    }
+  } catch {
+    /* geo failures are non-fatal */
+  }
+}
 
 /**
  * POST /api/v1/track/visit  (public, no auth)
@@ -15,8 +39,9 @@ export const recordVisit = async (req, res) => {
     }
 
     const clip = (v, n = 200) => String(v || '').trim().slice(0, n);
+    const ip = clientIp(req); // real client IP from X-Forwarded-For, not the proxy hop
 
-    await Visit.create({
+    const visit = await Visit.create({
       anonId,
       utmSource: clip(b.utm_source, 100),
       utmMedium: clip(b.utm_medium, 100),
@@ -26,8 +51,11 @@ export const recordVisit = async (req, res) => {
       landingPath: clip(b.landingPath, 300) || '/',
       referrer: clip(b.referrer, 300),
       userAgent: clip(req.headers['user-agent'], 300),
-      ip: req.ip,
+      ip,
     });
+
+    // Resolve location in the background — don't block the response.
+    geolocateVisit(visit._id, ip);
 
     return res.status(201).json({ success: true });
   } catch (err) {
