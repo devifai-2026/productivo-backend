@@ -297,7 +297,7 @@ export const getFunnel = async (req, res) => {
       Visit.find({ createdAt: { $gte: since } })
         .sort({ createdAt: -1 })
         .limit(50)
-        .select('ip city region country utmCampaign utmSource referrer conversionType createdAt')
+        .select('ip city region country isp isMobile isProxy isHosting utmCampaign utmSource referrer conversionType createdAt')
         .lean(),
     ]);
 
@@ -331,6 +331,10 @@ export const getFunnel = async (req, res) => {
         recentVisits: recentVisits.map((v) => ({
           ip: v.ip || '',
           location: [v.city, v.country].filter(Boolean).join(', ') || '',
+          isp: v.isp || '',
+          isMobile: !!v.isMobile,
+          isProxy: !!v.isProxy,
+          isHosting: !!v.isHosting,
           campaign: v.utmCampaign || '(direct)',
           source: v.utmSource || '',
           converted: v.conversionType || '',

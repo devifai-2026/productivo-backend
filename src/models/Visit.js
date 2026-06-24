@@ -34,6 +34,10 @@ const visitSchema = new mongoose.Schema(
     city: { type: String, default: '' },
     region: { type: String, default: '' },
     country: { type: String, default: '' },
+    isp: { type: String, default: '' },
+    isMobile: { type: Boolean, default: false },  // true = mobile carrier (real user signal)
+    isProxy: { type: Boolean, default: false },   // true = known VPN/proxy
+    isHosting: { type: Boolean, default: false },  // true = datacenter IP (noise/bot signal)
 
     // Conversion stitching — set when this anonId later converts.
     convertedUserId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null, index: true },
