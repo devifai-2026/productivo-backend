@@ -272,7 +272,7 @@ export const getFunnel = async (req, res) => {
     const days = Math.min(parseInt(req.query.days) || 30, 365);
     const since = new Date(Date.now() - days * 864e5);
 
-    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits] = await Promise.all([
+    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits, byDevice, byOs, daily] = await Promise.all([
       Visit.countDocuments({ createdAt: { $gte: since } }),
       Visit.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -297,8 +297,29 @@ export const getFunnel = async (req, res) => {
       Visit.find({ createdAt: { $gte: since } })
         .sort({ createdAt: -1 })
         .limit(50)
-        .select('ip city region country isp isMobile isProxy isHosting utmCampaign utmSource referrer conversionType createdAt')
+        .select('ip city region country isp isMobile isProxy isHosting device os utmCampaign utmSource referrer conversionType createdAt')
         .lean(),
+      // device split (mobile/tablet/desktop)
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: { $ifNull: ['$device', ''] }, n: { $sum: 1 } } },
+      ]),
+      // OS split (Android/iOS/Windows/macOS/…)
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: { _id: { $ifNull: ['$os', ''] }, n: { $sum: 1 } } },
+      ]),
+      // daily visits + conversions time-series (for the line chart)
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since } } },
+        { $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Kolkata' } },
+          visits: { $sum: 1 },
+          signups: { $sum: { $cond: [{ $eq: ['$conversionType', 'signup'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $eq: ['$conversionType', 'paid'] }, 1, 0] } },
+        } },
+        { $sort: { _id: 1 } },
+      ]),
     ]);
 
     const uniqueVisitors = uniqueVisitorsAgg[0]?.n || 0;
@@ -335,11 +356,16 @@ export const getFunnel = async (req, res) => {
           isMobile: !!v.isMobile,
           isProxy: !!v.isProxy,
           isHosting: !!v.isHosting,
+          device: v.device || '',
+          os: v.os || '',
           campaign: v.utmCampaign || '(direct)',
           source: v.utmSource || '',
           converted: v.conversionType || '',
           at: v.createdAt,
         })),
+        byDevice: byDevice.map((d) => ({ name: d._id || 'unknown', value: d.n })),
+        byOs: byOs.map((o) => ({ name: o._id || 'unknown', value: o.n })),
+        daily: daily.map((d) => ({ date: d._id, visits: d.visits, signups: d.signups, paid: d.paid })),
       },
     });
   } catch (error) {

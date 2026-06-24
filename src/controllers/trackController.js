@@ -1,5 +1,6 @@
 import Visit from '../models/Visit.js';
 import { clientIp } from '../lib/clientIp.js';
+import { parseUA } from '../lib/parseUA.js';
 
 /**
  * Best-effort geo-IP resolution (free, no-key). Runs AFTER the visit is saved
@@ -43,6 +44,8 @@ export const recordVisit = async (req, res) => {
 
     const clip = (v, n = 200) => String(v || '').trim().slice(0, n);
     const ip = clientIp(req); // real client IP from X-Forwarded-For, not the proxy hop
+    const ua = clip(req.headers['user-agent'], 300);
+    const { device, os } = parseUA(ua);
 
     const visit = await Visit.create({
       anonId,
@@ -53,7 +56,9 @@ export const recordVisit = async (req, res) => {
       utmTerm: clip(b.utm_term, 150),
       landingPath: clip(b.landingPath, 300) || '/',
       referrer: clip(b.referrer, 300),
-      userAgent: clip(req.headers['user-agent'], 300),
+      userAgent: ua,
+      device,
+      os,
       ip,
     });
 

@@ -29,6 +29,9 @@ const visitSchema = new mongoose.Schema(
     landingPath: { type: String, default: '/' },
     referrer: { type: String, default: '' },
     userAgent: { type: String, default: '' },
+    // Derived from userAgent at record time (no extra lookup)
+    device: { type: String, default: '' },   // 'mobile' | 'tablet' | 'desktop'
+    os: { type: String, default: '' },         // 'Android' | 'iOS' | 'Windows' | 'macOS' | 'Linux' | ''
     ip: { type: String, default: '' },
     // Geo (resolved from IP, best-effort, async after the visit is recorded)
     city: { type: String, default: '' },
