@@ -11,7 +11,7 @@ import { parseUA } from '../lib/parseUA.js';
 async function geolocateVisit(visitId, ip) {
   if (!ip || ip === '::1' || ip.startsWith('127.') || ip.startsWith('10.') || ip.startsWith('192.168.')) return;
   try {
-    const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,isp,mobile,proxy,hosting`, {
+    const res = await fetch(`http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,country,regionName,city,lat,lon,isp,mobile,proxy,hosting`, {
       signal: AbortSignal.timeout(4000),
     });
     const g = await res.json();
@@ -20,6 +20,8 @@ async function geolocateVisit(visitId, ip) {
         { _id: visitId },
         { $set: {
           city: g.city || '', region: g.regionName || '', country: g.country || '',
+          lat: typeof g.lat === 'number' ? g.lat : null,
+          lon: typeof g.lon === 'number' ? g.lon : null,
           isp: g.isp || '', isMobile: !!g.mobile, isProxy: !!g.proxy, isHosting: !!g.hosting,
         } }
       );

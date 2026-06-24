@@ -403,7 +403,8 @@ export const getFunnel = async (req, res) => {
         } },
         { $sort: { _id: 1 } },
       ]),
-      // geo split — top regions (city, country) by visits + conversions
+      // geo split — top regions (city, country) by visits + conversions, with
+      // averaged lat/lon so the map can plot a dot per city.
       Visit.aggregate([
         { $match: { createdAt: { $gte: since }, country: { $nin: ['', null] } } },
         { $group: {
@@ -411,9 +412,11 @@ export const getFunnel = async (req, res) => {
           visits: { $sum: 1 },
           signups: { $sum: { $cond: [{ $eq: ['$conversionType', 'signup'] }, 1, 0] } },
           paid: { $sum: { $cond: [{ $eq: ['$conversionType', 'paid'] }, 1, 0] } },
+          lat: { $avg: '$lat' },
+          lon: { $avg: '$lon' },
         } },
         { $sort: { visits: -1 } },
-        { $limit: 20 },
+        { $limit: 50 },
       ]),
       // timeline for the "requests over time" area chart — bucket granularity
       // adapts to the window: per-minute for <=24h, else per-hour.
@@ -482,6 +485,8 @@ export const getFunnel = async (req, res) => {
           city: g._id.city || '',
           country: g._id.country || '',
           visits: g.visits, signups: g.signups, paid: g.paid,
+          lat: (typeof g.lat === 'number') ? g.lat : null,
+          lon: (typeof g.lon === 'number') ? g.lon : null,
         })),
         timeline: timeline.map((t) => ({ t: t._id, visits: t.visits })),
       },

@@ -37,6 +37,8 @@ const visitSchema = new mongoose.Schema(
     city: { type: String, default: '' },
     region: { type: String, default: '' },
     country: { type: String, default: '' },
+    lat: { type: Number, default: null },
+    lon: { type: Number, default: null },
     isp: { type: String, default: '' },
     isMobile: { type: Boolean, default: false },  // true = mobile carrier (real user signal)
     isProxy: { type: Boolean, default: false },   // true = known VPN/proxy
