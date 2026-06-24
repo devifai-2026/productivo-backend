@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
-import { recordVisit } from '../controllers/trackController.js';
+import { recordVisit, recordClicks } from '../controllers/trackController.js';
 
 const router = Router();
 
@@ -13,6 +13,16 @@ const visitLimiter = rateLimit({
   keyGenerator: ipKeyGenerator,
 });
 
+// Clicks are batched, so allow a higher cap than visits.
+const clickLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  max: 120, // batches of clicks; generous for an active session
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: ipKeyGenerator,
+});
+
 router.post('/visit', visitLimiter, recordVisit);
+router.post('/click', clickLimiter, recordClicks);
 
 export default router;

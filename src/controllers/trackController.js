@@ -1,4 +1,5 @@
 import Visit from '../models/Visit.js';
+import Click from '../models/Click.js';
 import { clientIp } from '../lib/clientIp.js';
 import { parseUA } from '../lib/parseUA.js';
 
@@ -69,6 +70,44 @@ export const recordVisit = async (req, res) => {
   } catch (err) {
     // Swallow errors — tracking failures must not surface to visitors.
     console.error('recordVisit error:', err.message);
+    return res.status(200).json({ success: false });
+  }
+};
+
+/**
+ * POST /api/v1/track/click  (public, no auth)
+ * Batched click ingestion for the first-party heatmap.
+ * Body: { anonId?, clicks: [{ x, y, vw, path }] }  where x/y are 0–100 percentages.
+ * Never throws to the client.
+ */
+export const recordClicks = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const anonId = String(b.anonId || '').trim().slice(0, 64);
+    const arr = Array.isArray(b.clicks) ? b.clicks.slice(0, 100) : [];
+    if (!arr.length) return res.status(200).json({ success: true });
+
+    const num = (v, lo, hi) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : 0;
+    };
+    const ua = String(req.headers['user-agent'] || '');
+    const { device } = parseUA(ua);
+
+    const docs = arr.map((c) => ({
+      anonId,
+      path: String(c.path || '/').slice(0, 200),
+      xPct: num(c.x, 0, 100),
+      yPct: num(c.y, 0, 100),
+      viewportW: num(c.vw, 0, 10000),
+      device,
+      createdAt: new Date(),
+    }));
+    await Click.insertMany(docs, { ordered: false });
+
+    return res.status(201).json({ success: true });
+  } catch (err) {
+    console.error('recordClicks error:', err.message);
     return res.status(200).json({ success: false });
   }
 };

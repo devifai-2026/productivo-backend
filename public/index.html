@@ -145,6 +145,40 @@
   })();
   </script>
 
+  <!-- First-party heatmap: batched click capture (x/y as % of viewport/document) -->
+  <script>
+  (function () {
+    try {
+      var queue = [];
+      function flush() {
+        if (!queue.length) return;
+        var batch = queue.splice(0, queue.length);
+        var body = JSON.stringify({ anonId: (window.__pvAnonId || ''), clicks: batch });
+        if (navigator.sendBeacon) {
+          navigator.sendBeacon('/api/v1/track/click', new Blob([body], { type: 'application/json' }));
+        } else {
+          fetch('/api/v1/track/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
+        }
+      }
+      document.addEventListener('click', function (ev) {
+        var vw = window.innerWidth || 1;
+        var docH = Math.max(document.documentElement.scrollHeight, window.innerHeight) || 1;
+        queue.push({
+          x: +((ev.clientX / vw) * 100).toFixed(2),
+          y: +(((ev.pageY) / docH) * 100).toFixed(2),
+          vw: vw,
+          path: window.location.pathname,
+        });
+        if (queue.length >= 10) flush();
+      }, { passive: true, capture: true });
+      // Flush on a timer and when the page is hidden/unloaded.
+      setInterval(flush, 5000);
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flush(); });
+      window.addEventListener('pagehide', flush);
+    } catch (e) { /* tracking must never break the page */ }
+  })();
+  </script>
+
 
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }

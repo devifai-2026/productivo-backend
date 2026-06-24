@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { authenticate, requireProductOwner } from '../middleware/auth.js';
-import { getOverview, getLogs, getPayments, deletePayments, getUsers, getAllUsers, getRevenue, getFunnel, getPhoneRequests, blockSuperadmin, deleteSuperadminAccount } from '../controllers/superAdminController.js';
+import { getOverview, getLogs, getPayments, deletePayments, getUsers, getAllUsers, getRevenue, getFunnel, getPhoneRequests, getHeatmap, blockSuperadmin, deleteSuperadminAccount } from '../controllers/superAdminController.js';
 
 const router = Router();
 
@@ -11,6 +11,7 @@ router.get('/all-users', getAllUsers);
 router.get('/revenue', getRevenue);
 router.get('/funnel', getFunnel);
 router.get('/phone-requests', getPhoneRequests);
+router.get('/heatmap', getHeatmap);
 router.get('/overview', getOverview);
 router.get('/logs', getLogs);
 router.get('/payments', getPayments);

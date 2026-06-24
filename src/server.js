@@ -111,6 +111,10 @@ app.use(express.static(join(__dirname, '../public'), {
   setHeaders: (res, path) => {
     if (path.endsWith('.html')) {
       res.setHeader('Cache-Control', 'no-store, must-revalidate');
+      // Allow the PO dashboard to embed the landing page in an iframe for the
+      // heatmap overlay (self + the CRM origin). Replaces any default frameguard.
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self' https://crm.productivo.in");
     }
   },
 }));

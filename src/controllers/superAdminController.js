@@ -157,6 +157,40 @@ export const getAllUsers = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/superadmin/heatmap?device=desktop&path=/&days=30
+ * Aggregated click points for the first-party heatmap. product_owner only.
+ * Returns { points: [{ x, y, value }], total } where x/y are 0–100 percentages.
+ */
+export const getHeatmap = async (req, res) => {
+  try {
+    const Click = (await import('../models/Click.js')).default;
+    const days = Math.min(parseInt(req.query.days) || 30, 365);
+    const since = new Date(Date.now() - days * 864e5);
+    const match = { createdAt: { $gte: since } };
+    if (req.query.device) match.device = req.query.device;
+    if (req.query.path) match.path = req.query.path;
+
+    // Bucket clicks into a grid (round % to nearest 1) and count density,
+    // so the payload stays small even with many clicks.
+    const grid = await Click.aggregate([
+      { $match: match },
+      { $group: {
+        _id: { x: { $round: ['$xPct', 0] }, y: { $round: ['$yPct', 0] } },
+        value: { $sum: 1 },
+      } },
+      { $project: { _id: 0, x: '$_id.x', y: '$_id.y', value: 1 } },
+      { $limit: 5000 },
+    ]);
+
+    const total = grid.reduce((a, p) => a + p.value, 0);
+    return res.status(200).json({ success: true, data: { points: grid, total } });
+  } catch (error) {
+    console.error('SuperAdmin heatmap error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch heatmap.' });
+  }
+};
+
+/**
  * GET /api/v1/superadmin/phone-requests?status=pending
  * Platform-wide phone-change requests (all orgs). product_owner only.
  */
