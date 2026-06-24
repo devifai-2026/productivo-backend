@@ -101,6 +101,7 @@ export const recordClicks = async (req, res) => {
       yPct: num(c.y, 0, 100),
       viewportW: num(c.vw, 0, 10000),
       device,
+      label: String(c.label || '').slice(0, 60),
       createdAt: new Date(),
     }));
     await Click.insertMany(docs, { ordered: false });

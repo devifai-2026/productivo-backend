@@ -89,6 +89,15 @@
     })(window, document, "clarity", "script", "xboz0yrj4f");
   </script>
 
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-1G80T42E0M"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-1G80T42E0M');
+  </script>
+
   <!-- Favicon — Continuum Loop mark -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3ClinearGradient%20id%3D%27f%27%20x1%3D%270%25%27%20y1%3D%270%25%27%20x2%3D%27100%25%27%20y2%3D%27100%25%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%23818CF8%27%2F%3E%3Cstop%20offset%3D%2755%25%27%20stop-color%3D%27%23A78BFA%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%2322D3EE%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20d%3D%27M30%2084%20V20%20H58%20a21%2021%200%200%201%200%2042%20H43%20V84%20Z%20M52%2027%20L41%2048%20H48%20L44%2062%20L58%2042%20H50%20L56%2027%20Z%27%20fill%3D%27url%28%23f%29%27%20fill-rule%3D%27evenodd%27%2F%3E%3C%2Fsvg%3E" />
 
@@ -160,6 +169,23 @@
           fetch('/api/v1/track/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true }).catch(function () {});
         }
       }
+      // Find a human-readable label for what was clicked: the nearest
+      // button/link/CTA's text, else its id, else the tag.
+      function labelFor(node) {
+        try {
+          var el = node;
+          for (var i = 0; i < 4 && el && el !== document.body; i++) {
+            if (el.matches && el.matches('a,button,[role=button],.btn-primary,.btn-ghost,.nav-cta,.store-badge')) break;
+            el = el.parentElement;
+          }
+          if (!el || el === document.body) el = node;
+          var txt = (el.innerText || el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+          if (txt) return txt;
+          if (el.id) return '#' + el.id;
+          if (el.getAttribute && el.getAttribute('aria-label')) return el.getAttribute('aria-label').slice(0, 60);
+          return (el.tagName || 'el').toLowerCase();
+        } catch (e) { return ''; }
+      }
       document.addEventListener('click', function (ev) {
         var vw = window.innerWidth || 1;
         var docH = Math.max(document.documentElement.scrollHeight, window.innerHeight) || 1;
@@ -168,6 +194,7 @@
           y: +(((ev.pageY) / docH) * 100).toFixed(2),
           vw: vw,
           path: window.location.pathname,
+          label: labelFor(ev.target),
         });
         if (queue.length >= 10) flush();
       }, { passive: true, capture: true });

@@ -16,6 +16,7 @@ const clickSchema = new mongoose.Schema(
     yPct: { type: Number, default: 0 },   // 0–100, vertical % of document
     viewportW: { type: Number, default: 0 },
     device: { type: String, default: '' }, // mobile | tablet | desktop
+    label: { type: String, default: '' },  // text/label of the clicked element (e.g. "Get Started")
     createdAt: { type: Date, default: Date.now },
   },
   {

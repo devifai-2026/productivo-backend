@@ -172,18 +172,40 @@ export const getHeatmap = async (req, res) => {
 
     // Bucket clicks into a grid (round % to nearest 1) and count density,
     // so the payload stays small even with many clicks.
-    const grid = await Click.aggregate([
-      { $match: match },
-      { $group: {
-        _id: { x: { $round: ['$xPct', 0] }, y: { $round: ['$yPct', 0] } },
-        value: { $sum: 1 },
-      } },
-      { $project: { _id: 0, x: '$_id.x', y: '$_id.y', value: 1 } },
-      { $limit: 5000 },
+    const [grid, byLabel, byDevice] = await Promise.all([
+      Click.aggregate([
+        { $match: match },
+        { $group: {
+          _id: { x: { $round: ['$xPct', 0] }, y: { $round: ['$yPct', 0] } },
+          value: { $sum: 1 },
+        } },
+        { $project: { _id: 0, x: '$_id.x', y: '$_id.y', value: 1 } },
+        { $limit: 5000 },
+      ]),
+      // Top-clicked elements by label (the actionable "which CTA" view)
+      Click.aggregate([
+        { $match: { ...match, label: { $nin: ['', null] } } },
+        { $group: { _id: '$label', value: { $sum: 1 } } },
+        { $sort: { value: -1 } },
+        { $limit: 20 },
+      ]),
+      // Device split (ignores the device filter so the donut shows the mix)
+      Click.aggregate([
+        { $match: { createdAt: { $gte: since }, ...(req.query.path ? { path: req.query.path } : {}) } },
+        { $group: { _id: { $ifNull: ['$device', ''] }, value: { $sum: 1 } } },
+      ]),
     ]);
 
     const total = grid.reduce((a, p) => a + p.value, 0);
-    return res.status(200).json({ success: true, data: { points: grid, total } });
+    return res.status(200).json({
+      success: true,
+      data: {
+        points: grid,
+        total,
+        byLabel: byLabel.map((l) => ({ label: l._id, value: l.value })),
+        byDevice: byDevice.map((d) => ({ name: d._id || 'unknown', value: d.value })),
+      },
+    });
   } catch (error) {
     console.error('SuperAdmin heatmap error:', error);
     return res.status(500).json({ success: false, error: 'Failed to fetch heatmap.' });
@@ -305,8 +327,13 @@ export const getFunnel = async (req, res) => {
   try {
     const days = Math.min(parseInt(req.query.days) || 30, 365);
     const since = new Date(Date.now() - days * 864e5);
+    // Optional location search — matches city/region/country/ISP on recent visits.
+    const loc = (req.query.loc || '').toString().trim();
+    const locRe = loc ? new RegExp(loc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') : null;
+    const recentMatch = { createdAt: { $gte: since } };
+    if (locRe) recentMatch.$or = [{ city: locRe }, { region: locRe }, { country: locRe }, { isp: locRe }];
 
-    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits, byDevice, byOs, daily] = await Promise.all([
+    const [visits, uniqueVisitorsAgg, signups, paidConversions, byCampaign, enquiries, recentVisits, byDevice, byOs, daily, byGeo] = await Promise.all([
       Visit.countDocuments({ createdAt: { $gte: since } }),
       Visit.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -328,9 +355,9 @@ export const getFunnel = async (req, res) => {
         { $limit: 25 },
       ]),
       Enquiry.countDocuments({ createdAt: { $gte: since } }),
-      Visit.find({ createdAt: { $gte: since } })
+      Visit.find(recentMatch)
         .sort({ createdAt: -1 })
-        .limit(50)
+        .limit(100)
         .select('ip city region country isp isMobile isProxy isHosting device os utmCampaign utmSource referrer conversionType createdAt')
         .lean(),
       // device split (mobile/tablet/desktop)
@@ -353,6 +380,18 @@ export const getFunnel = async (req, res) => {
           paid: { $sum: { $cond: [{ $eq: ['$conversionType', 'paid'] }, 1, 0] } },
         } },
         { $sort: { _id: 1 } },
+      ]),
+      // geo split — top regions (city, country) by visits + conversions
+      Visit.aggregate([
+        { $match: { createdAt: { $gte: since }, country: { $nin: ['', null] } } },
+        { $group: {
+          _id: { city: { $ifNull: ['$city', ''] }, country: { $ifNull: ['$country', ''] } },
+          visits: { $sum: 1 },
+          signups: { $sum: { $cond: [{ $eq: ['$conversionType', 'signup'] }, 1, 0] } },
+          paid: { $sum: { $cond: [{ $eq: ['$conversionType', 'paid'] }, 1, 0] } },
+        } },
+        { $sort: { visits: -1 } },
+        { $limit: 20 },
       ]),
     ]);
 
@@ -400,6 +439,12 @@ export const getFunnel = async (req, res) => {
         byDevice: byDevice.map((d) => ({ name: d._id || 'unknown', value: d.n })),
         byOs: byOs.map((o) => ({ name: o._id || 'unknown', value: o.n })),
         daily: daily.map((d) => ({ date: d._id, visits: d.visits, signups: d.signups, paid: d.paid })),
+        byGeo: byGeo.map((g) => ({
+          location: [g._id.city, g._id.country].filter(Boolean).join(', ') || g._id.country || 'Unknown',
+          city: g._id.city || '',
+          country: g._id.country || '',
+          visits: g.visits, signups: g.signups, paid: g.paid,
+        })),
       },
     });
   } catch (error) {
