@@ -555,33 +555,39 @@
       .stats-wrap { grid-template-columns: repeat(2, 1fr); }
     }
 
-    /* ─── Client logo loop (marquee) ─── */
-    #clients { padding: 0 0 80px; }
-    .clients-inner { max-width: 1100px; margin: 0 auto; }
+    /* ─── Client logo loop (full-width marquee) ─── */
+    #clients { padding: 30px 0 100px; width: 100%; }
+    .clients-inner { width: 100%; margin: 0 auto; }
     .clients-label {
-      text-align: center; font-size: 0.72rem; letter-spacing: 2px; text-transform: uppercase;
-      color: var(--text-tertiary); font-weight: 700; margin-bottom: 26px;
+      text-align: center; font-size: 0.8rem; letter-spacing: 3px; text-transform: uppercase;
+      color: var(--text-secondary); font-weight: 700; margin-bottom: 48px;
     }
     .logo-marquee {
-      position: relative; overflow: hidden;
-      -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-      mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+      position: relative; overflow: hidden; width: 100%;
+      padding: 12px 0;
+      -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+      mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
     }
     .logo-track {
-      display: flex; gap: 56px; width: max-content;
-      animation: logo-scroll 32s linear infinite;
+      display: flex; align-items: center; gap: 110px; width: max-content;
+      animation: logo-scroll 38s linear infinite;
     }
     .logo-marquee:hover .logo-track { animation-play-state: paused; }
     .logo-item {
-      flex-shrink: 0; height: 46px;
+      flex-shrink: 0; height: 80px;
       display: flex; align-items: center; justify-content: center;
     }
     .logo-item img {
-      max-height: 46px; max-width: 140px; object-fit: contain;
-      filter: grayscale(1) brightness(1.7) opacity(0.65);
-      transition: filter 0.3s;
+      max-height: 80px; max-width: 220px; object-fit: contain;
+      filter: grayscale(1) brightness(1.7) opacity(0.7);
+      transition: filter 0.35s, transform 0.35s;
     }
-    .logo-item img:hover { filter: grayscale(0) brightness(1) opacity(1); }
+    .logo-item img:hover { filter: grayscale(0) brightness(1) opacity(1); transform: scale(1.06); }
+    @media (max-width: 640px) {
+      .logo-track { gap: 70px; }
+      .logo-item { height: 56px; }
+      .logo-item img { max-height: 56px; max-width: 160px; }
+    }
     @keyframes logo-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
     /* ─── FEATURES VIZ SECTION ─── */
@@ -1352,17 +1358,40 @@
     .testi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      gap: 24px;
+      align-items: stretch;
     }
     @media (max-width: 760px) { .testi-grid { grid-template-columns: 1fr; } }
     .testi-card {
-      padding: 28px 24px; border-radius: 20px;
-      background: rgba(255,255,255,0.025);
-      border: 1px solid rgba(255,255,255,0.07);
+      position: relative; overflow: hidden;
+      display: flex; flex-direction: column;
+      padding: 30px 26px; border-radius: 20px;
+      background: linear-gradient(160deg, rgba(99,102,241,0.06), rgba(255,255,255,0.02));
+      border: 1px solid rgba(255,255,255,0.08);
       backdrop-filter: blur(20px);
+      transition: transform 0.25s, border-color 0.25s, box-shadow 0.25s;
     }
-    .testi-stars { font-size: 0.7rem; margin-bottom: 14px; letter-spacing: 2px; }
-    .testi-text { font-size: 0.88rem; color: var(--text-secondary); line-height: 1.65; margin-bottom: 20px; }
+    .testi-card .testi-text { flex: 1 1 auto; }
+    .testi-card .testi-author { margin-top: auto; }
+    .testi-card::before {
+      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+      background: linear-gradient(90deg, transparent, var(--primary-bright), transparent);
+      opacity: 0; transition: opacity 0.25s;
+    }
+    .testi-card:hover {
+      transform: translateY(-4px);
+      border-color: rgba(99,102,241,0.35);
+      box-shadow: 0 14px 40px rgba(99,102,241,0.18);
+    }
+    .testi-card:hover::before { opacity: 1; }
+    .testi-quote { font-size: 2.4rem; line-height: 1; color: rgba(99,102,241,0.35); font-family: Georgia, serif; margin-bottom: 6px; }
+    /* Star rating: gold filled stars over a grey track; half via clip */
+    .testi-stars { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+    .stars { position: relative; display: inline-block; font-size: 0.95rem; letter-spacing: 2px; line-height: 1; }
+    .stars .track { color: rgba(255,255,255,0.18); }
+    .stars .fill { position: absolute; top: 0; left: 0; overflow: hidden; white-space: nowrap; color: #F5A623; }
+    .rating-num { font-size: 0.74rem; font-weight: 700; color: var(--text-secondary); }
+    .testi-text { font-size: 0.9rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 20px; }
     .testi-author { display: flex; gap: 10px; align-items: center; }
     .testi-avatar {
       width: 36px; height: 36px; border-radius: 50%;
@@ -2571,35 +2600,47 @@
     </div>
     <div class="testi-grid">
       <div class="testi-card reveal reveal-delay-1">
-        <div class="testi-stars">★★★★★</div>
-        <p class="testi-text">"We replaced four separate tools with Productivo. Invoicing alone saved us 6 hours a week. The WhatsApp integration is a game changer."</p>
+        <div class="testi-quote">&ldquo;</div>
+        <div class="testi-stars">
+          <span class="stars"><span class="track">★★★★★</span><span class="fill" style="width:90%;">★★★★★</span></span>
+          <span class="rating-num">4.5</span>
+        </div>
+        <p class="testi-text">We were tracking students and fees on WhatsApp and a few spreadsheets. Productivo put all of it in one place. Invoicing got a lot faster and I am not chasing payments the way I used to. Took a day or two to get used to but worth it.</p>
         <div class="testi-author">
-          <div class="testi-avatar" style="background:linear-gradient(135deg,#6366F1,#8B5CF6);">RK</div>
+          <div class="testi-avatar" style="background:linear-gradient(135deg,#6366F1,#8B5CF6);">SM</div>
           <div>
-            <div class="testi-name">Rahul Kapoor</div>
-            <div class="testi-role">Founder, BrandVault Agency</div>
+            <div class="testi-name">Shreeraz Mane</div>
+            <div class="testi-role">Owner, Dezine Academy</div>
           </div>
         </div>
       </div>
       <div class="testi-card reveal reveal-delay-2">
-        <div class="testi-stars">★★★★★</div>
-        <p class="testi-text">"The pipeline view finally gave me visibility over every deal. I closed 3 stuck contracts in the first month after switching to Productivo."</p>
+        <div class="testi-quote">&ldquo;</div>
+        <div class="testi-stars">
+          <span class="stars"><span class="track">★★★★★</span><span class="fill" style="width:100%;">★★★★★</span></span>
+          <span class="rating-num">5.0</span>
+        </div>
+        <p class="testi-text">Pehle har client ka kaam alag jagah pe tha, ab sab ek dashboard me dikh jata hai. WhatsApp se invoice bhejna sabse useful laga. Team ko bhi samajhne me dikkat nahi hui. Paisa vasool hai sach me.</p>
         <div class="testi-author">
-          <div class="testi-avatar" style="background:linear-gradient(135deg,#10B981,#059669);">PS</div>
+          <div class="testi-avatar" style="background:linear-gradient(135deg,#10B981,#059669);">SP</div>
           <div>
-            <div class="testi-name">Priya Sharma</div>
-            <div class="testi-role">Sales Lead, TechNova</div>
+            <div class="testi-name">Sayan Paul</div>
+            <div class="testi-role">Owner, Devfiai</div>
           </div>
         </div>
       </div>
       <div class="testi-card reveal reveal-delay-3">
-        <div class="testi-stars">★★★★★</div>
-        <p class="testi-text">"Honestly surprised by how polished it feels. The dashboard is clean, the mobile app is smooth — and ₹1499/year for everything is genuinely unbeatable value."</p>
+        <div class="testi-quote">&ldquo;</div>
+        <div class="testi-stars">
+          <span class="stars"><span class="track">★★★★★</span><span class="fill" style="width:70%;">★★★★★</span></span>
+          <span class="rating-num">3.5</span>
+        </div>
+        <p class="testi-text">Does what I need for the price. Daily bookings and payments are easy to keep on top of now. The mobile app still misses a couple of small things I want, but support actually replied when I asked, so I am sticking with it.</p>
         <div class="testi-author">
-          <div class="testi-avatar" style="background:linear-gradient(135deg,#F59E0B,#D97706);">AM</div>
+          <div class="testi-avatar" style="background:linear-gradient(135deg,#F59E0B,#D97706);">SA</div>
           <div>
-            <div class="testi-name">Aryan Mehta</div>
-            <div class="testi-role">CTO, FinStack</div>
+            <div class="testi-name">Sk Akhtar</div>
+            <div class="testi-role">Owner, Easy Toto Operator</div>
           </div>
         </div>
       </div>
