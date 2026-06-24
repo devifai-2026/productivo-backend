@@ -1,7 +1,34 @@
 import Visit from '../models/Visit.js';
 import Click from '../models/Click.js';
+import SignupEvent from '../models/SignupEvent.js';
 import { clientIp } from '../lib/clientIp.js';
 import { parseUA } from '../lib/parseUA.js';
+
+const SIGNUP_STEPS = ['page_view', 'email_submit', 'otp_requested', 'otp_verified', 'completed', 'error'];
+
+/**
+ * POST /api/v1/track/signup-event  (public, no auth)
+ * Records a signup-funnel step so we can see where users drop off.
+ * Body: { anonId, step, email?, detail? }
+ */
+export const recordSignupEvent = async (req, res) => {
+  try {
+    const b = req.body || {};
+    const step = String(b.step || '').trim();
+    if (!SIGNUP_STEPS.includes(step)) return res.status(400).json({ success: false, error: 'invalid step' });
+    await SignupEvent.create({
+      anonId: String(b.anonId || '').slice(0, 64),
+      step,
+      email: String(b.email || '').toLowerCase().slice(0, 120),
+      detail: String(b.detail || '').slice(0, 200),
+      ip: clientIp(req),
+    });
+    return res.status(201).json({ success: true });
+  } catch (err) {
+    console.error('recordSignupEvent error:', err.message);
+    return res.status(200).json({ success: false });
+  }
+};
 
 /**
  * Best-effort geo-IP resolution (free, no-key). Runs AFTER the visit is saved

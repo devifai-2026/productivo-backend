@@ -157,6 +157,45 @@ export const getAllUsers = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/superadmin/signup-funnel?days=30
+ * Signup-page drop-off: how many reached each step. product_owner only.
+ */
+export const getSignupFunnel = async (req, res) => {
+  try {
+    const SignupEvent = (await import('../models/SignupEvent.js')).default;
+    const days = Math.min(parseInt(req.query.days) || 30, 365);
+    const since = new Date(Date.now() - days * 864e5);
+
+    // Count DISTINCT visitors who reached each step (so reloads don't inflate).
+    const agg = await SignupEvent.aggregate([
+      { $match: { createdAt: { $gte: since } } },
+      { $group: { _id: { step: '$step', anonId: '$anonId' } } },
+      { $group: { _id: '$_id.step', visitors: { $sum: 1 } } },
+    ]);
+    const counts = agg.reduce((a, s) => ({ ...a, [s._id]: s.visitors }), {});
+
+    const order = ['page_view', 'email_submit', 'otp_requested', 'otp_verified', 'completed'];
+    const labels = {
+      page_view: 'Reached signup page', email_submit: 'Entered email',
+      otp_requested: 'OTP requested', otp_verified: 'OTP verified', completed: 'Account created',
+    };
+    const top = counts.page_view || 0;
+    const steps = order.map((k) => ({
+      step: k, label: labels[k], count: counts[k] || 0,
+      pctOfTop: top ? +(((counts[k] || 0) / top) * 100).toFixed(1) : 0,
+    }));
+
+    return res.status(200).json({
+      success: true,
+      data: { steps, errors: counts.error || 0, days },
+    });
+  } catch (error) {
+    console.error('SuperAdmin signup-funnel error:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch signup funnel.' });
+  }
+};
+
+/**
  * GET /api/v1/superadmin/heatmap?device=desktop&path=/&days=30
  * Aggregated click points for the first-party heatmap. product_owner only.
  * Returns { points: [{ x, y, value }], total } where x/y are 0–100 percentages.
