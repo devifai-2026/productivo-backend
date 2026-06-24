@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Refund Policy — Productivo</title>
+  <meta name="description" content="Productivo's refund policy, explained honestly — including why we offer a free plan instead." />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3ClinearGradient%20id%3D%27f%27%20x1%3D%270%25%27%20y1%3D%270%25%27%20x2%3D%27100%25%27%20y2%3D%27100%25%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%23818CF8%27%2F%3E%3Cstop%20offset%3D%2755%25%27%20stop-color%3D%27%23A78BFA%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%2322D3EE%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20d%3D%27M30%2084%20V20%20H58%20a21%2021%200%200%201%200%2042%20H43%20V84%20Z%20M52%2027%20L41%2048%20H48%20L44%2062%20L58%2042%20H50%20L56%2027%20Z%27%20fill%3D%27url%28%23f%29%27%20fill-rule%3D%27evenodd%27%2F%3E%3C%2Fsvg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #000000; --surface: #080808; --card: #0E0E0F;
+      --border: rgba(255,255,255,0.07); --border-bright: rgba(255,255,255,0.14);
+      --primary: #6366F1; --primary-bright: #818CF8;
+      --text: #F5F5F7; --text-secondary: #A1A1A6; --text-tertiary: #6E6E73;
+    }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg); color: var(--text);
+      -webkit-font-smoothing: antialiased; line-height: 1.7;
+      padding: 40px 24px 80px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .brand { display: flex; align-items: center; gap: 10px; justify-content: center; margin-bottom: 40px; text-decoration: none; color: inherit; }
+    .brand svg { width: 34px; height: 34px; filter: drop-shadow(0 0 12px rgba(129,140,248,0.45)); }
+    .brand span { font-size: 1.15rem; font-weight: 800; letter-spacing: -0.5px; }
+    .doc-head { text-align: center; margin-bottom: 44px; }
+    h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; margin-bottom: 12px; }
+    .updated { font-size: 0.82rem; color: var(--text-tertiary); }
+    .intro {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 24px 26px; margin-bottom: 40px;
+      font-size: 0.96rem; color: var(--text-secondary);
+    }
+    h2 {
+      font-size: 1.2rem; font-weight: 800; letter-spacing: -0.01em;
+      margin: 38px 0 14px; padding-top: 10px;
+      display: flex; align-items: baseline; gap: 10px;
+    }
+    h2 .n { font-size: 0.85rem; font-weight: 700; color: var(--primary-bright); font-variant-numeric: tabular-nums; }
+    p { font-size: 0.95rem; color: var(--text-secondary); margin-bottom: 14px; }
+    ul { margin: 0 0 16px 4px; padding-left: 22px; }
+    li { font-size: 0.95rem; color: var(--text-secondary); margin-bottom: 9px; }
+    strong { color: var(--text); font-weight: 700; }
+    a { color: var(--primary-bright); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .callout {
+      background: rgba(99,102,241,0.06); border: 1px solid rgba(99,102,241,0.18);
+      border-radius: 12px; padding: 16px 18px; margin: 18px 0;
+      font-size: 0.9rem; color: var(--text-secondary);
+    }
+    .callout.warm { background: rgba(34,211,238,0.06); border-color: rgba(34,211,238,0.2); }
+    .legal-foot {
+      margin-top: 56px; padding-top: 26px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between;
+      font-size: 0.85rem; color: var(--text-tertiary);
+    }
+    .legal-foot a { font-weight: 600; }
+    .legal-links { display: flex; gap: 18px; flex-wrap: wrap; }
+    .back { color: var(--primary-bright); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <a class="brand" href="/">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <defs><linearGradient id="bp" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#818CF8"/><stop offset="55%" stop-color="#A78BFA"/><stop offset="100%" stop-color="#22D3EE"/>
+        </linearGradient></defs>
+        <path d="M30 84 V20 H58 a21 21 0 0 1 0 42 H43 V84 Z M52 27 L41 48 H48 L44 62 L58 42 H50 L56 27 Z" fill="url(#bp)" fill-rule="evenodd"/>
+      </svg>
+      <span>Productivo</span>
+    </a>
+
+    <div class="doc-head">
+      <h1>Refund Policy</h1>
+      <p class="updated">Last updated: 24 June 2026</p>
+    </div>
+
+    <div class="intro">
+      We'd rather be upfront than surprise you at checkout, so here's the short version: <strong>Productivo Pro is non-refundable.</strong> But there's a reason we're comfortable saying that — we give you a free plan so you never have to pay to find out whether Productivo is right for you. Here's how it all works.
+    </div>
+
+    <h2><span class="n">1.</span> Try before you pay — that's the whole point of Free</h2>
+    <p>Our Starter plan is free, forever. You can create your account, add real clients, build projects, send invoices and bring in your team — all without entering a card. We deliberately built it that way so you can take Productivo for a proper test drive in your own business before deciding to upgrade.</p>
+    <p>By the time you choose to pay ₹1,499 for Pro, you already know exactly what you're getting. That's why the next part is what it is.</p>
+
+    <h2><span class="n">2.</span> Pro payments are non-refundable</h2>
+    <p>Once you've paid for Productivo Pro, the payment is <strong>final and non-refundable</strong>. This applies whether you've used the plan for one day or the full year, and whether or not you've used every feature. Because we offer a free plan to evaluate the product first, we don't offer refunds, trials-after-payment, or pro-rated returns on cancellation.</p>
+    <p>If you cancel Pro, you won't be billed again — your Pro features stay active until the end of the period you already paid for, and then your account simply moves back to the Free plan. Nothing is lost; your data stays put.</p>
+
+    <h2><span class="n">3.</span> When we absolutely will sort it out</h2>
+    <p>"Non-refundable" is about change-of-mind — it is <strong>not</strong> us keeping money we shouldn't. If something went wrong with the payment itself, write to us and we'll fix it, fast:</p>
+    <ul>
+      <li><strong>You were charged twice</strong> for the same plan — we'll refund the duplicate.</li>
+      <li><strong>Money left your account but Pro never activated</strong> — we'll either activate it or return the amount.</li>
+      <li><strong>You were billed an incorrect amount</strong> due to an error on our side — we'll correct it.</li>
+      <li><strong>An unauthorised charge</strong> you didn't make — report it and we'll investigate and resolve it.</li>
+    </ul>
+    <div class="callout warm">In short: we won't refund a change of heart, but we will always make a genuine billing mistake right. That's a promise.</div>
+
+    <h2><span class="n">4.</span> How to raise a billing issue</h2>
+    <p>Email <a href="mailto:support@productivo.in">support@productivo.in</a> (or WhatsApp us) from your registered email or phone, and include:</p>
+    <ul>
+      <li>The email or phone number on your Productivo account.</li>
+      <li>The date and amount of the payment.</li>
+      <li>The transaction or reference ID if you have it (it's on the receipt from Cashfree or your bank).</li>
+    </ul>
+    <p>We'll look into it and get back to you within a couple of business days. Where a refund for a billing error is due, it's processed back through Cashfree to your original payment method; depending on your bank it usually lands within 5–7 business days.</p>
+
+    <h2><span class="n">5.</span> Add-ons and Enterprise</h2>
+    <p>The same approach applies to paid WhatsApp add-ons. Enterprise arrangements are covered by whatever we agree in writing with you directly.</p>
+
+    <h2><span class="n">6.</span> Changes to this policy</h2>
+    <p>If we ever revise this policy, we'll post the updated version here with a new date. Any change applies only to payments made after it's posted — never retroactively.</p>
+
+    <h2><span class="n">7.</span> Still have a question?</h2>
+    <p>If anything about a payment doesn't look right, don't sit on it — talk to us. We're real people and we'll help.</p>
+    <ul>
+      <li>Email: <a href="mailto:support@productivo.in">support@productivo.in</a></li>
+      <li>Phone / WhatsApp: <a href="tel:+919477232082">+91 94772 32082</a></li>
+      <li>Support hours: Mon–Sat, 10 AM – 7 PM IST</li>
+    </ul>
+
+    <div class="legal-foot">
+      <a class="back" href="/">← Back to Productivo</a>
+      <span class="legal-links">
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+        <a href="/refund.html">Refund</a>
+        <a href="/support">Support</a>
+      </span>
+    </div>
+  </div>
+</body>
+</html>

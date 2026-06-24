@@ -1388,6 +1388,111 @@
 
     /* ─── TESTIMONIALS ─── */
     #testimonials { padding: 80px 24px; }
+    /* ─── Analytics feature CTA sections ─── */
+    .acta { padding: 90px 24px; position: relative; }
+    .acta-inner { max-width: 1080px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 56px; align-items: center; }
+    .acta-inner.reverse { direction: rtl; }
+    .acta-inner.reverse > * { direction: ltr; }
+    @media (max-width: 880px) { .acta-inner, .acta-inner.reverse { grid-template-columns: 1fr; gap: 32px; } }
+    .acta-beta {
+      display: inline-flex; align-items: center; gap: 7px; margin-bottom: 16px;
+      font-size: 0.68rem; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
+      padding: 6px 13px; border-radius: 999px;
+      background: rgba(124,58,237,0.14); border: 1px solid rgba(124,58,237,0.4); color: #A78BFA;
+    }
+    .acta-beta .pulse { width: 6px; height: 6px; border-radius: 50%; background: #A78BFA; box-shadow: 0 0 8px #A78BFA; animation: betapulse 1.6s infinite; }
+    @keyframes betapulse { 0%,100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .acta h2 { font-size: clamp(1.7rem, 3.6vw, 2.6rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 16px; }
+    .acta h2 .accent { background: linear-gradient(135deg,#818CF8,#A78BFA 55%,#22D3EE); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .acta p { font-size: 1rem; color: var(--text-secondary); line-height: 1.7; margin-bottom: 22px; }
+    .acta-list { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+    .acta-list li { display: flex; gap: 11px; align-items: flex-start; font-size: 0.92rem; color: var(--text-secondary); }
+    .acta-list .tick { flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; background: rgba(99,102,241,0.15); color: var(--primary-bright); display: inline-flex; align-items: center; justify-content: center; font-size: 0.7rem; font-weight: 800; margin-top: 1px; }
+    .acta-visual {
+      position: relative; border-radius: 20px; overflow: hidden;
+      border: 1px solid var(--border-bright); background: var(--card);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.5); padding: 22px;
+    }
+    .acta-visual::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 70% 0%, rgba(99,102,241,0.12), transparent 60%); pointer-events: none; }
+    /* mini funnel bars */
+    .mf-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .mf-label { width: 74px; font-size: 0.72rem; color: var(--text-tertiary); flex-shrink: 0; }
+    .mf-bar { flex: 1; height: 26px; border-radius: 8px; background: rgba(255,255,255,0.05); overflow: hidden; }
+    .mf-fill { height: 100%; border-radius: 8px; display: flex; align-items: center; padding-left: 10px; font-size: 0.72rem; font-weight: 700; color: #fff; }
+    /* mini map dots */
+    .mf-map { position: relative; height: 210px; border-radius: 12px; background: linear-gradient(160deg,#0c1326,#0a0f1f); overflow: hidden; }
+    /* India silhouette backdrop so the dots read as a real geographic map */
+    .mf-map::before {
+      content: ''; position: absolute; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 440'%3E%3Cpath d='M126 36l22 6 26-4 14 10 20-2 8 12 22 4-6 16 10 14-4 18 16 10-2 16 14 12-8 14 4 18-16 8-2 18-18 14 2 20-14 10-6 22-16 8-10-16-14-4-6-18-16-10 4-16-14-12 6-16-16-14 8-14-14-12 4-18-16-10 10-14-8-16 14-10-4-16 18-8 6-18 16-4z' fill='none' stroke='%236366F1' stroke-width='2.5' stroke-opacity='0.55'/%3E%3Cpath d='M126 36l22 6 26-4 14 10 20-2 8 12 22 4-6 16 10 14-4 18 16 10-2 16 14 12-8 14 4 18-16 8-2 18-18 14 2 20-14 10-6 22-16 8-10-16-14-4-6-18-16-10 4-16-14-12 6-16-16-14 8-14-14-12 4-18-16-10 10-14-8-16 14-10-4-16 18-8 6-18 16-4z' fill='%236366F1' fill-opacity='0.07'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: center; background-size: auto 90%;
+    }
+    .mf-dot { position: absolute; border-radius: 50%; background: radial-gradient(circle, rgba(34,211,238,0.95), rgba(34,211,238,0)); animation: mfpulse 3s infinite; box-shadow: 0 0 12px rgba(34,211,238,0.6); }
+    .mf-dot::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(34,211,238,0.4); animation: mfring 3s infinite; }
+    @keyframes mfpulse { 0%,100% { transform: scale(1); opacity: 0.85; } 50% { transform: scale(1.25); opacity: 1; } }
+    @keyframes mfring { 0% { transform: scale(0.8); opacity: 0.7; } 100% { transform: scale(2.2); opacity: 0; } }
+    /* mini heatmap blobs */
+    .mf-heat { position: relative; height: 200px; border-radius: 12px; background: linear-gradient(160deg,#11121f,#0b0b14); overflow: hidden; }
+    .mf-blob { position: absolute; border-radius: 50%; filter: blur(14px); }
+    /* real-product screenshot framed in a browser-window mockup */
+    .mf-shot { border-radius: 12px; overflow: hidden; border: 1px solid var(--border-bright); background: #0a0f1f; box-shadow: 0 12px 36px rgba(0,0,0,0.45); }
+    .mf-shot-bar { display: flex; align-items: center; gap: 6px; padding: 9px 12px; background: rgba(255,255,255,0.03); border-bottom: 1px solid var(--border-bright); }
+    .mf-shot-bar i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .mf-shot-bar .u { flex: 1; margin-left: 10px; height: 18px; border-radius: 6px; background: rgba(255,255,255,0.05); display: flex; align-items: center; padding: 0 10px; font-size: 0.62rem; color: var(--text-tertiary); font-family: ui-monospace,monospace; }
+    .mf-shot img { display: block; width: 100%; height: auto; }
+    .mf-cap { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; font-size: 0.66rem; color: var(--text-tertiary); }
+    .mf-cap .live { display: inline-flex; align-items: center; gap: 6px; }
+    .mf-cap .live i { width: 7px; height: 7px; border-radius: 50%; background: #22D3EE; box-shadow: 0 0 8px #22D3EE; animation: mfpulse 2s infinite; }
+
+    /* ─── Interactive webcam pixel-grid CTA ─── */
+    .camcta { position: relative; padding: 0 24px; }
+    .camcta-inner {
+      position: relative; max-width: 1180px; margin: 0 auto;
+      border-radius: 28px; overflow: hidden;
+      border: 1px solid var(--border-bright);
+      background: radial-gradient(ellipse at 50% 0%, rgba(99,102,241,0.18), transparent 60%), #050507;
+      min-height: 560px;
+      box-shadow: 0 40px 100px rgba(0,0,0,0.6);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .camcta-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    /* gradient scrim so overlay text stays legible over the live feed */
+    .camcta-scrim { position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(180deg, rgba(5,5,7,0.55) 0%, rgba(5,5,7,0.15) 40%, rgba(5,5,7,0.75) 100%); }
+    .camcta-content { position: relative; z-index: 3; text-align: center; padding: 64px 28px; max-width: 680px; }
+    .camcta-badge {
+      display: inline-flex; align-items: center; gap: 8px; margin-bottom: 22px;
+      padding: 7px 16px; border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+      letter-spacing: 0.3px; color: #C7D2FE;
+      background: rgba(99,102,241,0.12); border: 1px solid rgba(129,140,248,0.35);
+      backdrop-filter: blur(8px);
+    }
+    .camcta-badge .pulse { width: 8px; height: 8px; border-radius: 50%; background: #818CF8; box-shadow: 0 0 10px #818CF8; animation: mfpulse 1.6s infinite; }
+    .camcta h2 { font-size: clamp(1.9rem, 4.4vw, 3.2rem); font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-bottom: 16px; color: #fff; }
+    .camcta h2 .accent { background: linear-gradient(135deg,#818CF8,#A78BFA 55%,#22D3EE); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+    .camcta p { font-size: 1.02rem; color: rgba(255,255,255,0.72); line-height: 1.65; margin-bottom: 30px; max-width: 520px; margin-left: auto; margin-right: auto; }
+    .camcta-actions { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; align-items: center; }
+    .camcta-note { margin-top: 20px; font-size: 0.72rem; color: rgba(255,255,255,0.42); display: flex; gap: 7px; align-items: center; justify-content: center; }
+    /* live badge shown once the camera is running */
+    .camcta-live { position: absolute; top: 18px; left: 18px; z-index: 4; display: none; align-items: center; gap: 7px;
+      padding: 6px 13px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; color: #fff;
+      background: rgba(5,5,7,0.55); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px); }
+    .camcta-live i { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px #ef4444; animation: mfpulse 1.2s infinite; }
+    .camcta-stop { position: absolute; top: 18px; right: 18px; z-index: 4; display: none; cursor: pointer;
+      padding: 6px 13px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; color: rgba(255,255,255,0.8);
+      background: rgba(5,5,7,0.55); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px); }
+    .camcta-stop:hover { color: #fff; border-color: rgba(255,255,255,0.3); }
+    .camcta.is-live .camcta-live, .camcta.is-live .camcta-stop { display: inline-flex; }
+    /* when live, fade the heavy scrim & shrink the content so the feed is the star */
+    .camcta.is-live .camcta-scrim { background: linear-gradient(180deg, rgba(5,5,7,0.35) 0%, transparent 45%, rgba(5,5,7,0.65) 100%); }
+    .camcta.is-live .camcta-content { padding: 40px 28px; }
+    .camcta.is-live .camcta-prelaunch { display: none; }
+    .camcta.is-live .camcta-livecopy { display: block; }
+    .camcta-livecopy { display: none; }
+    .camcta.is-error .camcta-errnote { display: flex; }
+    .camcta-errnote { display: none; color: #fca5a5 !important; }
+    @media (max-width: 720px) { .camcta { padding: 0 16px; } .camcta-inner { min-height: 460px; border-radius: 22px; } }
+
     .testi-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -2433,6 +2538,97 @@
 
 <div class="shimmer-divider"><canvas class="blaze-line"></canvas></div>
 
+<!-- ─── ANALYTICS CTA 1: Funnel + Visitor Map ─── -->
+<section class="acta">
+  <div class="glow-blob" style="width:440px;height:440px;background:rgba(99,102,241,0.10);top:-80px;left:-120px;animation-duration:16s;"></div>
+  <div class="acta-inner reveal">
+    <div>
+      <span class="acta-beta"><span class="pulse"></span>New · Beta Version</span>
+      <h2>Know exactly <span class="accent">where your customers come from.</span></h2>
+      <p>Watch your visitors light up a live map, city by city — and see which ad actually brought them in. From the first click to a paid customer, the whole journey is right in front of you.</p>
+      <ul class="acta-list">
+        <li><span class="tick">✓</span> See every visitor on a live map, in real time</li>
+        <li><span class="tick">✓</span> Know which campaign drives real customers — not just clicks</li>
+        <li><span class="tick">✓</span> Follow the full journey: visit → signup → paid</li>
+      </ul>
+      <a href="https://crm.productivo.in/signup" class="btn-primary">Start Free — Try the Beta →</a>
+    </div>
+    <div class="acta-visual">
+      <div style="font-size:0.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-tertiary);font-weight:700;margin-bottom:16px;">Acquisition Funnel</div>
+      <div class="mf-row"><span class="mf-label">Visitors</span><div class="mf-bar"><div class="mf-fill" style="width:100%;background:linear-gradient(90deg,#6366F1,#818CF8);">1,240</div></div></div>
+      <div class="mf-row"><span class="mf-label">Signups</span><div class="mf-bar"><div class="mf-fill" style="width:46%;background:linear-gradient(90deg,#7C3AED,#A78BFA);">571</div></div></div>
+      <div class="mf-row"><span class="mf-label">Paid</span><div class="mf-bar"><div class="mf-fill" style="width:18%;background:linear-gradient(90deg,#06B6D4,#22D3EE);">223</div></div></div>
+      <!-- real visitor map captured from the live dashboard -->
+      <div class="mf-shot" style="margin-top:16px;">
+        <img src="/showcase/visitor-map.png" alt="Live visitor map showing visits across Indian cities" loading="lazy" width="1200" height="436" />
+      </div>
+      <div class="mf-cap"><span class="live"><i></i> Live visitor map — real dashboard view</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── ANALYTICS CTA 2: Heatmap ─── -->
+<section class="acta">
+  <div class="glow-blob" style="width:440px;height:440px;background:rgba(124,58,237,0.10);bottom:-80px;right:-120px;animation-duration:18s;"></div>
+  <div class="acta-inner reverse reveal">
+    <div>
+      <span class="acta-beta"><span class="pulse"></span>New · Beta Version</span>
+      <h2>See <span class="accent">every click</span> your visitors make.</h2>
+      <p>A built-in heatmap shows exactly where people tap, how long they stay, and where they drop off — so you fix what's losing customers and double down on what works.</p>
+      <ul class="acta-list">
+        <li><span class="tick">✓</span> Click heatmap on your pages, by device</li>
+        <li><span class="tick">✓</span> Time-on-page &amp; per-visitor session replay</li>
+        <li><span class="tick">✓</span> Spot drop-offs before they cost you signups</li>
+      </ul>
+      <a href="https://crm.productivo.in/signup" class="btn-primary">Start Free — Try the Beta →</a>
+    </div>
+    <div class="acta-visual">
+      <div style="font-size:0.7rem;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-tertiary);font-weight:700;margin-bottom:16px;">Click Heatmap</div>
+      <!-- real heatmap captured from the live dashboard, framed in a browser mockup -->
+      <div class="mf-shot">
+        <div class="mf-shot-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span class="u">productivo.in</span></div>
+        <img src="/showcase/heatmap.png" alt="Click heatmap over the landing page showing the hottest areas" loading="lazy" width="1200" height="737" />
+      </div>
+      <div class="mf-cap"><span class="live"><i></i> Real click heatmap — your pages, your data</span><span>🔥 hottest = primary CTA</span></div>
+    </div>
+  </div>
+</section>
+
+<div class="shimmer-divider"><canvas class="blaze-line"></canvas></div>
+
+<!-- ─── INTERACTIVE WEBCAM PIXEL-GRID CTA (opt-in camera only) ─── -->
+<section class="camcta reveal" id="camcta">
+  <div class="camcta-inner" id="camctaInner">
+    <canvas class="camcta-canvas" id="camctaCanvas"></canvas>
+    <div class="camcta-scrim"></div>
+    <span class="camcta-live"><i></i> You're live</span>
+    <button type="button" class="camcta-stop" id="camctaStop">✕ Stop camera</button>
+    <div class="camcta-content">
+      <span class="camcta-badge"><span class="pulse"></span>Step into the grid</span>
+      <!-- before the user enables the camera -->
+      <div class="camcta-prelaunch">
+        <h2>You, rendered in <span class="accent">real time.</span></h2>
+        <p>Switch on your camera and dissolve into thousands of living pixels that ripple, rise and glow with every move you make. Productivo runs your business with the same real-time energy — so why not feel it first?</p>
+        <div class="camcta-actions">
+          <button type="button" class="btn-primary" id="camctaStart">✨ Light me up</button>
+          <a href="https://crm.productivo.in/signup" class="btn-ghost">Not now — just start free →</a>
+        </div>
+        <div class="camcta-note camcta-errnote">⚠️ We couldn't reach your camera — allow access in your browser and tap again.</div>
+      </div>
+      <!-- after the camera is live -->
+      <div class="camcta-livecopy">
+        <h2>Now <span class="accent">move.</span> Watch it chase you.</h2>
+        <p>Every wave, every nod, rebuilt as light in real time. This is the responsiveness your whole business has been missing.</p>
+        <div class="camcta-actions">
+          <a href="https://crm.productivo.in/signup" class="btn-primary">I'm sold — start free →</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="shimmer-divider"><canvas class="blaze-line"></canvas></div>
+
 <!-- ─── PRICING ─── -->
 <section id="pricing">
   <div class="glow-blob" style="width:500px;height:500px;background:rgba(99,102,241,0.07);top:-100px;right:-100px;animation-duration:15s;"></div>
@@ -2903,13 +3099,13 @@
     </div>
     <div class="footer-col">
       <h4>Legal</h4>
-      <a href="#">Privacy Policy</a>
-      <a href="#">Terms of Service</a>
-      <a href="#">Refund Policy</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms &amp; Conditions</a>
+      <a href="/refund.html">Refund Policy</a>
     </div>
   </div>
   <div class="footer-bottom">
-    <span>© 2024 Productivo. All rights reserved.</span>
+    <span>© 2026 Productivo. All rights reserved.</span>
     <span>Made with ♥ in India 🇮🇳</span>
   </div>
 </footer>
@@ -3344,6 +3540,179 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
   window.addEventListener('scroll', onScroll, { passive: true });
   window.addEventListener('resize', onScroll, { passive: true });
   onScroll();
+})();
+</script>
+
+<!-- Interactive webcam pixel-grid CTA engine (opt-in camera only) -->
+<script>
+(function () {
+  var section = document.getElementById('camcta');
+  if (!section) return;
+  var inner   = document.getElementById('camctaInner');
+  var canvas  = document.getElementById('camctaCanvas');
+  var startBtn = document.getElementById('camctaStart');
+  var stopBtn  = document.getElementById('camctaStop');
+  var ctx = canvas.getContext('2d');
+
+  // Config (mirrors the shared WebcamPixelGrid knobs)
+  var GRID_COLS = 60, GRID_ROWS = 30, GAP_RATIO = 0.05;
+  var MAX_ELEVATION = 0.5;   // how far cells "pop" toward you (fraction of cell size)
+  var MOTION_SENS = 1.0;     // movement → elevation gain
+  var SMOOTH = 0.28;         // elevation easing (higher = snappier)
+  var DARKEN = 0.45, MIRROR = true;
+
+  var video = document.createElement('video');
+  video.muted = true; video.playsInline = true; video.autoplay = true;
+  var sampler = document.createElement('canvas');   // tiny offscreen for pixel sampling
+  var sctx = sampler.getContext('2d', { willReadFrequently: true });
+  sampler.width = GRID_COLS; sampler.height = GRID_ROWS;
+
+  var stream = null, rafId = null, running = false, inView = false;
+  var prev = null;                                  // previous luminance grid (motion)
+  var elev = new Float32Array(GRID_COLS * GRID_ROWS); // smoothed elevation per cell
+
+  function fitCanvas() {
+    var r = inner.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', function () { if (running) fitCanvas(); }, { passive: true });
+
+  function draw() {
+    if (!running) return;
+    rafId = requestAnimationFrame(draw);
+    if (video.readyState < 2 || !inView) return;    // pause work when off-screen
+
+    var r = inner.getBoundingClientRect();
+    var W = r.width, H = r.height;
+    // sample the video down to the grid resolution (mirrored)
+    sctx.save();
+    if (MIRROR) { sctx.translate(GRID_COLS, 0); sctx.scale(-1, 1); }
+    try { sctx.drawImage(video, 0, 0, GRID_COLS, GRID_ROWS); } catch (e) { sctx.restore(); return; }
+    sctx.restore();
+    var data;
+    try { data = sctx.getImageData(0, 0, GRID_COLS, GRID_ROWS).data; } catch (e) { return; }
+
+    ctx.clearRect(0, 0, W, H);
+    var cw = W / GRID_COLS, ch = H / GRID_ROWS;
+    var cell = Math.min(cw, ch);
+    var gap = cell * GAP_RATIO;
+    var box = cell - gap;                 // full cell footprint (big, fills the slot)
+    var maxLift = cell * MAX_ELEVATION;   // max 3D pop in px
+    if (!prev) prev = new Float32Array(GRID_COLS * GRID_ROWS);
+
+    for (var y = 0; y < GRID_ROWS; y++) {
+      for (var x = 0; x < GRID_COLS; x++) {
+        var idx = (y * GRID_COLS + x);
+        var p = idx * 4;
+        var rr = data[p], gg = data[p + 1], bb = data[p + 2];
+        var lum = (0.299 * rr + 0.587 * gg + 0.114 * bb) / 255; // 0..1
+
+        // motion = how much this cell changed since last frame (this is what "reacts")
+        var motion = Math.abs(lum - prev[idx]);
+        prev[idx] = lum;
+
+        // elevation is driven HARD by motion (amplified), eased for smoothness
+        var target = motion * MOTION_SENS * 8;
+        if (target > 1) target = 1;
+        // decay toward rest when still, snap up on movement
+        if (target > elev[idx]) elev[idx] += (target - elev[idx]) * 0.6;        // rise fast
+        else elev[idx] += (target - elev[idx]) * SMOOTH;                         // settle slow
+        var e = elev[idx];                 // 0..1 elevation
+
+        var bx = x * cw + (cw - box) / 2;
+        var byBase = y * ch + (ch - box) / 2;
+        var lift = e * maxLift;            // px the raised face moves up
+        var by = byBase - lift;
+
+        // base webcam colour, darkened
+        var base = (1 - DARKEN);
+        var R = rr * base, G = gg * base, B = bb * base;
+        // raised cells glow brighter and shift toward indigo/cyan
+        var glow = e;
+        R = R + (130 - R) * glow * 0.55;
+        G = G + (140 - G) * glow * 0.55;
+        B = B + (255 - B) * glow * 0.85;
+        var rad = Math.max(1, box * 0.16);
+
+        // 1) shadowed "base/side" of the cell at rest position (the 3D depth)
+        if (lift > 0.5) {
+          ctx.fillStyle = 'rgba(' + ((R*0.35)|0) + ',' + ((G*0.35)|0) + ',' + ((B*0.4)|0) + ',0.9)';
+          roundRect(ctx, bx, by, box, box + lift, rad);
+          ctx.fill();
+        }
+        // 2) the raised top face
+        ctx.fillStyle = 'rgb(' + (R|0) + ',' + (G|0) + ',' + (B|0) + ')';
+        roundRect(ctx, bx, by, box, box, rad);
+        ctx.fill();
+        // 3) bright top highlight when strongly elevated (premium specular pop)
+        if (e > 0.25) {
+          ctx.fillStyle = 'rgba(199,210,254,' + (e * 0.5).toFixed(3) + ')';
+          roundRect(ctx, bx, by, box, Math.max(1, box * 0.28), rad);
+          ctx.fill();
+        }
+      }
+    }
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    if (w < 0 || h < 0) return;
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function start() {
+    section.classList.remove('is-error');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { section.classList.add('is-error'); return; }
+    startBtn.disabled = true; startBtn.textContent = 'Starting…';
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false })
+      .then(function (s) {
+        stream = s; video.srcObject = s;
+        return video.play();
+      })
+      .then(function () {
+        running = true;
+        section.classList.add('is-live');
+        fitCanvas();
+        cancelAnimationFrame(rafId);
+        draw();
+      })
+      .catch(function () {
+        section.classList.add('is-error');
+        startBtn.disabled = false; startBtn.textContent = '📷 Enable camera & play';
+      });
+  }
+
+  function stop() {
+    running = false;
+    cancelAnimationFrame(rafId);
+    if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+    video.srcObject = null;
+    prev = null; elev = new Float32Array(GRID_COLS * GRID_ROWS);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    section.classList.remove('is-live', 'is-error');
+    startBtn.disabled = false; startBtn.textContent = '📷 Enable camera & play';
+  }
+
+  // pause the render loop when the section scrolls out of view (saves battery)
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      inView = entries[0].isIntersecting;
+    }, { threshold: 0.15 }).observe(section);
+  } else { inView = true; }
+
+  // stop the camera if the user leaves/hides the tab
+  document.addEventListener('visibilitychange', function () { if (document.hidden && running) stop(); });
+
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
 })();
 </script>
 </body>

@@ -5,6 +5,7 @@ import Organization from '../models/Organization.js';
 import Subscription from '../models/Subscription.js';
 import WhatsappAddon, { ADDON_FEATURES, ADDON_PRICES } from '../models/WhatsappAddon.js';
 import { sendEmail } from '../services/emailService.js';
+import { emailLogoImg } from '../config/branding.js';
 import * as cashfree from '../services/cashfreeService.js';
 import { activateSubscription } from './subscriptionController.js';
 import { attributeConversion } from './trackController.js';
@@ -438,6 +439,7 @@ async function sendInvoiceEmail(purchase) {
 <body>
 <div class="wrapper">
   <div class="header">
+    <div style="margin-bottom:14px;">${emailLogoImg(52)}</div>
     <h1>Productivo</h1>
     <p>Payment Confirmed — Your Pro Plan is Active</p>
   </div>

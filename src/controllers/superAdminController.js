@@ -917,6 +917,13 @@ export const getLogs = async (req, res) => {
     if (type) filter.type = type;
     if (success !== undefined) filter.success = success === 'true';
 
+    // Never surface the product owner's own activity in this table — the PO is
+    // the one reading it, so their dashboard polling (/superadmin/*) is noise.
+    // Filtered here too (not just at write time) so existing historical rows
+    // are hidden as well.
+    filter.userRole = { $ne: 'product_owner' };
+    filter.path = { $not: /^\/api\/v1\/superadmin/ };
+
     // Optional date-range filter on createdAt. Omitting both = ALL TIME.
     const createdAt = {};
     if (startDate) {

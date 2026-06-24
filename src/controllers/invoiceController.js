@@ -10,6 +10,7 @@ import { generateInvoiceNumber } from '../utils/helpers.js';
 import { generateInvoicePdf, generateReceiptPdf } from '../services/pdfService.js';
 import { uploadFile } from '../services/storageService.js';
 import { sendEmail } from '../services/emailService.js';
+import { emailLogoImg } from '../config/branding.js';
 import { sendDocument, sendMessage } from '../services/whatsappService.js';
 import { isWhatsappEnabledForOrg } from '../services/whatsappFeatureService.js';
 
@@ -1097,9 +1098,7 @@ async function provisionWorkspace(invoice) {
     `
     <div style="font-family: Inter, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
       <div style="text-align: center; margin-bottom: 32px;">
-        <div style="width: 48px; height: 48px; background: #2563eb; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-          <span style="color: white; font-size: 24px;">⚡</span>
-        </div>
+        <div style="margin-bottom: 16px;">${emailLogoImg(56)}</div>
         <h1 style="color: #111827; font-size: 22px; font-weight: 700; margin: 0;">Your Workspace is Ready!</h1>
         <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">Your payment has been received. Here are your login credentials.</p>
       </div>

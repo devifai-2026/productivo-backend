@@ -14,6 +14,7 @@ import WhatsappFeature from '../models/WhatsappFeature.js';
 import Purchase from '../models/Purchase.js';
 import { generateToken } from '../middleware/auth.js';
 import { sendEmail } from '../services/emailService.js';
+import { emailLogoImg } from '../config/branding.js';
 
 /**
  * Step 1 of email-only signup: send a 6-digit OTP to the given email.
@@ -62,9 +63,7 @@ export const signupRequestOtp = async (req, res) => {
     const html = `
       <div style="font-family:Inter,sans-serif;max-width:480px;margin:0 auto;padding:32px;">
         <div style="text-align:center;margin-bottom:32px;">
-          <div style="width:52px;height:52px;background:#2563eb;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px;">
-            <span style="color:#fff;font-size:26px;">⚡</span>
-          </div>
+          <div style="margin-bottom:16px;">${emailLogoImg(56)}</div>
           <h1 style="color:#111827;font-size:22px;font-weight:700;margin:0;">Verify your email</h1>
           <p style="color:#6b7280;font-size:14px;margin-top:8px;">Enter this OTP to create your free Productivo account.</p>
         </div>
@@ -264,6 +263,7 @@ function buildWelcomeEmail(name, orgName) {
 <body>
 <div class="wrapper">
   <div class="header">
+    <div style="margin-bottom:14px;">${emailLogoImg(52)}</div>
     <h1>Welcome to Productivo</h1>
     <p>Your free workspace "${orgName}" is ready.</p>
   </div>
@@ -472,9 +472,7 @@ export const forgotPassword = async (req, res) => {
     const html = `
       <div style="font-family: Inter, sans-serif; max-width: 480px; margin: 0 auto; padding: 32px;">
         <div style="text-align: center; margin-bottom: 32px;">
-          <div style="width: 48px; height: 48px; background: #2563eb; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; margin-bottom: 16px;">
-            <span style="color: white; font-size: 24px;">⚡</span>
-          </div>
+          <div style="margin-bottom: 16px;">${emailLogoImg(56)}</div>
           <h1 style="color: #111827; font-size: 22px; font-weight: 700; margin: 0;">Reset Your Password</h1>
           <p style="color: #6b7280; font-size: 14px; margin-top: 8px;">Use the 4-digit OTP below to reset your password. It expires in 10 minutes.</p>
         </div>

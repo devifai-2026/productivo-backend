@@ -13,6 +13,14 @@ export default function activityLogger(req, res, next) {
   }
 
   res.on('finish', () => {
+    // Don't log the product owner's own activity — the PO watches this very
+    // dashboard (polling /superadmin/overview etc.), and logging it would just
+    // fill the table with the PO's own API calls. We want real user/visitor
+    // activity here, not the operator looking at it.
+    if (req.user?.role === 'product_owner' || req.originalUrl.startsWith('/api/v1/superadmin')) {
+      return;
+    }
+
     const durationMs = Date.now() - start;
     ActivityLog.create({
       method: req.method,
