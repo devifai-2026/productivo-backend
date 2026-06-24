@@ -13,6 +13,12 @@ const enquirySchema = new mongoose.Schema({
   orgName:         { type: String, default: '' },
   status:          { type: String, enum: ['new', 'contacted', 'converted', 'closed'], default: 'new' },
   notes:           { type: String, default: '' },
+  // Where the enquiry came from (city-level, resolved from IP at submit time)
+  ip:              { type: String, default: '' },
+  city:            { type: String, default: '' },
+  region:          { type: String, default: '' },
+  country:         { type: String, default: '' },
+  isp:             { type: String, default: '' },
 }, { timestamps: true });
 
 export default mongoose.model('Enquiry', enquirySchema);

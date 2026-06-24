@@ -1,4 +1,17 @@
 import Enquiry from '../models/Enquiry.js';
+import { clientIp } from '../lib/clientIp.js';
+import { geoLookup } from '../lib/geoip.js';
+
+// Resolve geo from IP and back-fill the enquiry (background, best-effort).
+async function geolocateEnquiry(enquiryId, ip) {
+  try {
+    const geo = await geoLookup(ip);
+    if (!geo) return;
+    await Enquiry.findByIdAndUpdate(enquiryId, {
+      city: geo.city, region: geo.region, country: geo.country, isp: geo.isp,
+    }).catch(() => {});
+  } catch { /* never throw from background geo */ }
+}
 
 // POST /api/v1/enquiries — public, no auth required
 export const createEnquiry = async (req, res) => {
@@ -7,7 +20,9 @@ export const createEnquiry = async (req, res) => {
     if (!fullName || !email || !phone || !description) {
       return res.status(400).json({ success: false, error: 'All fields are required.' });
     }
-    const enquiry = await Enquiry.create({ fullName, email, phone, description });
+    const ip = clientIp(req);
+    const enquiry = await Enquiry.create({ fullName, email, phone, description, ip });
+    geolocateEnquiry(enquiry._id, ip); // resolve city/ISP in the background
     return res.status(201).json({ success: true, data: enquiry });
   } catch (err) {
     console.error('createEnquiry error:', err);
@@ -23,6 +38,7 @@ export const createPremiumEnquiry = async (req, res) => {
     if (!fullName || !email || !phone || !description) {
       return res.status(400).json({ success: false, error: 'All fields are required.' });
     }
+    const ip = clientIp(req);
     const enquiry = await Enquiry.create({
       fullName,
       email,
@@ -32,7 +48,9 @@ export const createPremiumEnquiry = async (req, res) => {
       featureInterest: Array.isArray(featureInterest) ? featureInterest : [],
       organizationId: req.user?.organizationId || null,
       orgName: orgName || '',
+      ip,
     });
+    geolocateEnquiry(enquiry._id, ip);
     return res.status(201).json({ success: true, data: enquiry });
   } catch (err) {
     console.error('createPremiumEnquiry error:', err);

@@ -119,16 +119,18 @@
   <!-- Favicon — Continuum Loop mark -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%20100%20100%27%3E%3ClinearGradient%20id%3D%27f%27%20x1%3D%270%25%27%20y1%3D%270%25%27%20x2%3D%27100%25%27%20y2%3D%27100%25%27%3E%3Cstop%20offset%3D%270%25%27%20stop-color%3D%27%23818CF8%27%2F%3E%3Cstop%20offset%3D%2755%25%27%20stop-color%3D%27%23A78BFA%27%2F%3E%3Cstop%20offset%3D%27100%25%27%20stop-color%3D%27%2322D3EE%27%2F%3E%3C%2FlinearGradient%3E%3Cpath%20d%3D%27M30%2084%20V20%20H58%20a21%2021%200%200%201%200%2042%20H43%20V84%20Z%20M52%2027%20L41%2048%20H48%20L44%2062%20L58%2042%20H50%20L56%2027%20Z%27%20fill%3D%27url%28%23f%29%27%20fill-rule%3D%27evenodd%27%2F%3E%3C%2Fsvg%3E" />
 
-  <!-- Fonts -->
+  <!-- Fonts — loaded non-render-blocking (print→all swap) so text paints instantly with a system fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" media="print" onload="this.media='all'"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" />
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap" /></noscript>
 
-  <!-- Three.js -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+  <!-- Three.js (deferred — runs after first paint so it doesn't block LCP) -->
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
 
-  <!-- Cashfree Checkout SDK -->
-  <script src="https://sdk.cashfree.com/js/v3/cashfree.js"></script>
+  <!-- Cashfree Checkout SDK is loaded on demand when the pay modal opens (see loadCashfree) -->
+  <link rel="preconnect" href="https://sdk.cashfree.com" />
 
   <!-- Visit / ad-attribution tracking (first-party, no third parties) -->
   <script>
@@ -147,6 +149,28 @@
         document.cookie = 'pv_anon=' + anonId + '; expires=' + exp + '; path=/; SameSite=Lax';
       }
       window.__pvAnonId = anonId;
+
+      // 1b. Carry this visitor's anonId across to the CRM (signup/login) so the
+      // signup funnel can stitch a landing-page click to the same person on
+      // crm.productivo.in (localStorage is per-origin, so without this the CRM
+      // would mint a fresh, unrelated id). Also forward UTMs for attribution.
+      (function () {
+        function decorate() {
+          var qs = new URLSearchParams(window.location.search);
+          var carry = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+          var links = document.querySelectorAll('a[href*="crm.productivo.in"]');
+          for (var i = 0; i < links.length; i++) {
+            try {
+              var u = new URL(links[i].href);
+              if (!u.searchParams.get('aid')) u.searchParams.set('aid', anonId);
+              carry.forEach(function (k) { if (qs.get(k) && !u.searchParams.get(k)) u.searchParams.set(k, qs.get(k)); });
+              links[i].href = u.toString();
+            } catch (e) { /* skip malformed */ }
+          }
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', decorate);
+        else decorate();
+      })();
 
       // 2. Capture UTM params from the URL
       var q = new URLSearchParams(window.location.search);
@@ -3153,9 +3177,14 @@
 <!-- ─── SCRIPTS ─── -->
 <script>
 /* ── THREE.JS SCENE ─── */
-(function(){
+function initThreeScene(){
+  // Skip the WebGL hero entirely for users who prefer reduced motion (also saves INP).
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.getElementById('three-canvas');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  if (!canvas || typeof THREE === 'undefined') return;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+  catch (e) { return; } // no WebGL (or context error) — leave the static gradient bg
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
   const scene = new THREE.Scene();
@@ -3241,10 +3270,11 @@
     my = (e.clientY / window.innerHeight - 0.5) * 2;
   });
 
-  /* Animate */
-  let t = 0;
+  /* Animate — paused while the hero canvas is scrolled out of view (saves INP/CPU/battery) */
+  let t = 0, visible = true, rafId = null;
   function animate() {
-    requestAnimationFrame(animate);
+    rafId = requestAnimationFrame(animate);
+    if (!visible) return;
     t += 0.004;
     gridMat.uniforms.uTime.value = t * 3;
     r1.rotation.z = t * 0.3;
@@ -3254,8 +3284,17 @@
     camera.lookAt(0, 0, 0);
     renderer.render(scene, camera);
   }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0 }).observe(canvas);
+  }
+  // also stop when the tab is hidden
+  document.addEventListener('visibilitychange', () => { visible = !document.hidden; });
   animate();
-})();
+}
+
+// Run the scene once Three.js (deferred) is parsed and the DOM is ready — never blocks first paint.
+if (document.readyState === 'complete') initThreeScene();
+else window.addEventListener('load', initThreeScene);
 
 /* ── SCROLL TO TOP ON LOAD/RELOAD ─── */
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
@@ -3297,7 +3336,25 @@ window.addEventListener('load', () => window.scrollTo({ top: 0, left: 0, behavio
 })();
 
 /* ── PAYMENT MODAL ─── */
+// Load the Cashfree SDK only when checkout is actually needed (keeps it off the
+// critical path so it never slows first paint / LCP).
+let _cashfreeLoading = null;
+function loadCashfree() {
+  if (window.Cashfree) return Promise.resolve();
+  if (_cashfreeLoading) return _cashfreeLoading;
+  _cashfreeLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://sdk.cashfree.com/js/v3/cashfree.js';
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { _cashfreeLoading = null; reject(new Error('Failed to load payment SDK')); };
+    document.head.appendChild(s);
+  });
+  return _cashfreeLoading;
+}
+
 function openPayModal() {
+  loadCashfree().catch(() => {}); // warm it up as soon as the modal opens
   const m = document.getElementById('pay-modal');
   m.style.display = 'flex';
   document.body.style.overflow = 'hidden';
@@ -3369,6 +3426,7 @@ document.getElementById('pay-form').addEventListener('submit', async function(e)
     sessionStorage.setItem('pay_phone', phone);
 
     // Open Cashfree hosted checkout as a modal over this page.
+    await loadCashfree();
     const cashfree = window.Cashfree({ mode: 'production' });
     await cashfree.checkout({ paymentSessionId: data.paymentSessionId, redirectTarget: '_modal' });
 
