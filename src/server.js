@@ -86,7 +86,16 @@ app.set('trust proxy', 1);
 const CANONICAL_HOST = 'productivo.in';
 app.use((req, res, next) => {
   const host = req.hostname; // X-Forwarded-Host aware via trust proxy
-  if (host === `www.${CANONICAL_HOST}`) {
+  // Only redirect human-facing page loads. NEVER redirect:
+  //  - CORS preflights (OPTIONS) — browsers forbid redirects on preflight,
+  //    which would break cross-origin API calls (e.g. crm.productivo.in → login)
+  //  - /api/* requests — the API is consumed by the CRM at the www host; a 301
+  //    here turns into the "Redirect is not allowed for a preflight" CORS error.
+  if (
+    host === `www.${CANONICAL_HOST}` &&
+    req.method !== 'OPTIONS' &&
+    !req.originalUrl.startsWith('/api/')
+  ) {
     return res.redirect(301, `https://${CANONICAL_HOST}${req.originalUrl}`);
   }
   next();
