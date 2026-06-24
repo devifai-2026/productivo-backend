@@ -93,10 +93,13 @@ export const signupRequestOtp = async (req, res) => {
 export const signupVerifyOtp = async (req, res) => {
   try {
     const email = req.body.email?.toLowerCase().trim();
-    const { otp } = req.body;
+    const { otp, password } = req.body;
 
     if (!email || !otp) {
       return res.status(400).json({ success: false, error: 'Email and OTP are required.' });
+    }
+    if (!password || password.length < 8) {
+      return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
     }
 
     const user = await User.findOne({ email });
@@ -116,7 +119,10 @@ export const signupVerifyOtp = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Invalid OTP. Please try again.' });
     }
 
-    // Activate user, clear OTP fields
+    // Activate user, set their chosen password (replacing the throwaway hash
+    // created at request-otp time), clear OTP fields.
+    const salt = await bcrypt.genSalt(12);
+    user.passwordHash = await bcrypt.hash(password, salt);
     user.isActive = true;
     user.resetOtp = null;
     user.resetOtpExpiry = null;
@@ -138,6 +144,7 @@ export const signupVerifyOtp = async (req, res) => {
           email: user.email,
           role: user.role,
           organizationId: user.organizationId,
+          phoneNumber: user.phoneNumber,
         },
         subscription: {
           plan: sub.plan,
@@ -222,6 +229,7 @@ export const register = async (req, res) => {
           email: user.email,
           role: user.role,
           organizationId: org._id,
+          phoneNumber: user.phoneNumber,
         },
         subscription: { plan: 'free', status: 'active', expiresAt: null },
       },
@@ -324,6 +332,7 @@ export const login = async (req, res) => {
           email: user.email,
           role: user.role,
           organizationId: user.organizationId,
+          phoneNumber: user.phoneNumber,
         },
         subscription: subscriptionData,
       },
